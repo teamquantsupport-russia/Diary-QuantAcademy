@@ -212,61 +212,6 @@ async function refreshSchedule() {
     renderScheduleGrid();
 }
 
-function renderScheduleGrid() {
-    const container = document.getElementById('sch-grid-container');
-    container.innerHTML = '';
-
-    const classId = getActiveClassId();
-    const classItems = allSchedule.filter(item => item.class_id === classId);
-
-    const dayIndices = new Array(1, 2, 3, 4, 5, 6, 7);
-    let hasAnyDay = false;
-
-    dayIndices.forEach(dayIdx => {
-        const dayLessons = classItems.filter(l => l.day_of_week === dayIdx);
-        if (!dayLessons.length) return;
-        hasAnyDay = true;
-
-        const card = document.createElement('div');
-        card.className = 'card';
-        card.style.marginBottom = '0';
-
-        const h3 = document.createElement('h3');
-        h3.style.cssText = 'margin-bottom:12px; padding-bottom:6px; border-bottom:2px solid #2563eb; color:#1e40af;';
-        if (document.body.classList.contains('dark-theme')) h3.style.color = '#93c5fd';
-        h3.textContent = DAYS_NAMES.at(dayIdx);
-        card.appendChild(h3);
-
-        dayLessons.forEach(lesson => {
-            const row = document.createElement('div');
-            row.style.cssText = 'padding:10px; border-bottom:1px solid #e5e7eb; display:flex; justify-content:space-between; align-items:flex-start; gap:10px;';
-
-            const info = document.createElement('div');
-
-            const topLine = document.createElement('div');
-            topLine.style.cssText = 'display:flex; align-items:center; gap:8px; flex-wrap:wrap;';
-
-            const numBadge = document.createElement('span');
-            numBadge.className = 'badge';
-            numBadge.style.cssText = 'background:#fef08a; color:#111827;';
-            numBadge.textContent = lesson.lesson_num + ' ур.';
-            topLine.appendChild(numBadge);
-
-            const timeSpan = document.createElement('span');
-            timeSpan.style.cssText = 'font-size:13px; font-weight:700; color:#6b7280;';
-            timeSpan.textContent = lesson.time_range;
-            topLine.appendChild(timeSpan);
-
-            info.appendChild(topLine);
-
-            const subjDiv = document.createElement('div');
-            subjDiv.style.cssText = 'font-size:16px; font-weight:700; margin-top:4px;';
-            subjDiv.textContent = lesson.subject;
-            info.appendChild(subjDiv);
-
-            if (lesson.teacher_name) {
-                const tDiv = document.createElement('div');
-                tDiv.style.cssText = 'font-size:13px; color:#6b7280; margin-top:2px;';
                 tDiv.textContent = 'Преподаватель: ' + lesson.teacher_name;
                 info.appendChild(tDiv);
             }
