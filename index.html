@@ -3,68 +3,192 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Электронный журнал и дневник</title>
-    <link rel="stylesheet" href="style.css">
+    <title>Электронный журнал и дневник — QuantAcademy</title>
+    <link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 
-<!-- Блок входа / регистрации -->
-<div id="auth-section" class="card">
-    <h2>Вход в систему</h2>
-    <input type="text" id="full-name" placeholder="ФИО (только при регистрации)">
-    <select id="role-select">
-        <option value="student">Я Студент</option>
-        <option value="teacher">Я Учитель</option>
-    </select>
-    <input type="email" id="email" placeholder="Email">
-    <input type="password" id="password" placeholder="Пароль (минимум 6 символов)">
-    <button onclick="signIn()">Войти</button>
-    <button onclick="signUp()" class="btn-secondary">Зарегистрироваться</button>
-    <p id="auth-msg" class="error-msg"></p>
-</div>
+    <div id="auth-section" class="auth-card">
+        <h2>Вход в систему</h2>
+        <input type="text" id="full-name" placeholder="ФИО (только при регистрации)">
+        <input type="email" id="email" placeholder="Email">
+        <input type="password" id="password" placeholder="Пароль (минимум 6 символов)">
+        <button onclick="signIn()">Войти</button>
+        <button onclick="signUp()" class="btn-secondary">Зарегистрироваться как студент</button>
+        <p id="auth-msg" class="error-msg"></p>
+    </div>
 
-<!-- Рабочая область -->
-<div id="app-section" class="hidden">
-    <!-- Шапка профиля -->
-    <div class="card header-row">
-        <div>
-            <h2 id="user-title">Загрузка...</h2>
-            <span id="user-role-badge" class="badge"></span>
+    <div id="app-section" class="hidden">
+        <div class="top-bar">
+            <div>
+                <h2 id="user-title">Загрузка...</h2>
+                <span id="user-role-badge" class="badge"></span>
+            </div>
+            <div class="nav-tabs">
+                <button class="tab-btn active" onclick="switchTab('journal')">Журнал (1–4 четв.)</button>
+                <button class="tab-btn" onclick="switchTab('summary')">Итоги года</button>
+                <button class="tab-btn" onclick="switchTab('codes')">Справочник кодов</button>
+                <button id="tab-admin-btn" class="tab-btn hidden" onclick="switchTab('admin')">Управление и Генератор</button>
+                <button class="btn-logout" onclick="signOut()">Выйти</button>
+            </div>
         </div>
-        <button class="btn-logout" onclick="signOut()">Выйти</button>
-    </div>
 
-    <!-- Панель УЧИТЕЛЯ (скрыта для студентов) -->
-    <div id="teacher-panel" class="card hidden">
-        <h3>Выставить оценку</h3>
-        <label>Выберите студента:</label>
-        <select id="student-select">
-            <option value="">Загрузка списка студентов...</option>
-        </select>
-        <input type="text" id="subject" placeholder="Предмет (например, Математика)">
-        <div class="row-2">
-            <input type="text" id="grade" placeholder="Оценка (5, 4, Зачет)">
-            <input type="date" id="lesson-date">
+        <div id="staff-student-bar" class="card bar-inline hidden">
+            <label><strong>Выбранный ученик:</strong></label>
+            <select id="student-select" onchange="renderAll()"></select>
         </div>
-        <input type="text" id="comment" placeholder="Комментарий к работе">
-        <button onclick="addGrade()">Сохранить оценку</button>
-    </div>
 
-    <!-- Статистика СТУДЕНТА (скрыта для учителей) -->
-    <div id="student-stats" class="card hidden">
-        <div class="stats-box">
-            <span>Средний балл:</span>
-            <strong id="avg-grade">—</strong>
+        <div id="tab-journal">
+            <div class="quarter-bar">
+                <button class="q-btn active" onclick="selectQuarter(1)">1 четверть</button>
+                <button class="q-btn" onclick="selectQuarter(2)">2 четверть</button>
+                <button class="q-btn" onclick="selectQuarter(3)">3 четверть</button>
+                <button class="q-btn" onclick="selectQuarter(4)">4 четверть</button>
+            </div>
+
+            <div id="journal-tables-container">Загрузка журнала...</div>
+
+            <div class="card legend-card">
+                <div class="legend-item"><span class="color-box bg-otp"></span> <strong>ОТР</strong> — Образец тестовой работы</div>
+                <div class="legend-item"><span class="color-box bg-tp"></span> <strong>ТР</strong> — Тестовая работа</div>
+                <div class="legend-item"><span class="color-box bg-oipr"></span> <strong>ОИПР</strong> — Образец итоговой проверочной работы</div>
+                <div class="legend-item"><span class="color-box bg-ipr"></span> <strong>ИПР</strong> — Итоговая проверочная работа</div>
+                <div class="legend-item"><em>Четвертная аттестация выставляется от 3-х оценок!</em></div>
+            </div>
+        </div>
+
+        <div id="tab-summary" class="hidden">
+            <div class="card">
+                <h3>Сводная ведомость успеваемости</h3>
+                <div class="table-scroll">
+                    <table class="excel-table" id="summary-table"></table>
+                </div>
+            </div>
+        </div>
+
+        <div id="tab-codes" class="hidden">
+            <div class="card">
+                <h3>Расшифровка оценок, видов работ и причин пропусков</h3>
+                <div class="codes-grid" id="codes-container"></div>
+            </div>
+        </div>
+
+        <div id="tab-admin" class="hidden">
+            <div class="card">
+                <h3>Создать сетку журнала по дням недели (с учетом каникул)</h3>
+                <div class="form-grid">
+                    <div>
+                        <label>Предмет:</label>
+                        <select id="gen-subject">
+                            <option value="МАТ">МАТ (Математика)</option>
+                            <option value="АНГЛ">АНГЛ (Английский язык)</option>
+                            <option value="МУЗ">МУЗ (Музыка)</option>
+                            <option value="ТВЗ">ТВЗ</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label>Четверть:</label>
+                        <select id="gen-quarter">
+                            <option value="1">1 четверть</option>
+                            <option value="2">2 четверть</option>
+                            <option value="3">3 четверть</option>
+                            <option value="4">4 четверть</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label>Дата начала:</label>
+                        <input type="date" id="gen-start" value="2026-11-05">
+                    </div>
+                    <div>
+                        <label>Дата окончания:</label>
+                        <input type="date" id="gen-end" value="2026-12-29">
+                    </div>
+                </div>
+                <label>Дни недели, в которые идут занятия (даты каникул вычтутся автоматически):</label>
+                <div class="days-checkboxes">
+                    <label><input type="checkbox" value="1"> Пн</label>
+                    <label><input type="checkbox" value="2" checked> Вт</label>
+                    <label><input type="checkbox" value="3"> Ср</label>
+                    <label><input type="checkbox" value="4" checked> Чт</label>
+                    <label><input type="checkbox" value="5"> Пт</label>
+                    <label><input type="checkbox" value="6"> Сб</label>
+                    <label><input type="checkbox" value="0"> Вс</label>
+                </div>
+                <button onclick="generateJournalSlots()" style="margin-top: 12px;">Сгенерировать даты уроков</button>
+            </div>
+
+            <div class="card">
+                <h3>Периоды каникул (исключаются при генерации)</h3>
+                <div class="form-grid-3">
+                    <input type="text" id="hol-title" placeholder="Название (напр. Весенние)">
+                    <input type="date" id="hol-start">
+                    <input type="date" id="hol-end">
+                </div>
+                <button onclick="addHoliday()">Добавить каникулы</button>
+                <div id="holidays-list" style="margin-top: 12px;"></div>
+            </div>
+
+            <div id="director-roles-card" class="card hidden">
+                <h3>Панель Директора: Управление ролями</h3>
+                <div id="users-roles-list"></div>
+            </div>
         </div>
     </div>
 
-    <!-- Журнал / Дневник -->
-    <div class="card">
-        <h3 id="list-title">Оценки</h3>
-        <div id="entries-list">Загрузка...</div>
-    </div>
-</div>
+    <div id="cell-modal" class="modal hidden">
+        <div class="modal-content">
+            <h3 id="modal-title">Редактирование урока</h3>
+            <label>Оценка или код (5, 4, 3, 2, АЗ, УП, Н, Б, НУ, НУ*):</label>
+            <input type="text" id="modal-grade" placeholder="Оставьте пустым для очистки">
+            
+            <label>Код причины (если пропуск или *):</label>
+            <select id="modal-reason"></select>
 
-<script src="script.js"></script>
+            <div class="row-2">
+                <div>
+                    <label>Тип 1-го урока:</label>
+                    <select id="modal-type1">
+                        <option value="Р/У">Р/У</option>
+                        <option value="Д/З">Д/З</option>
+                        <option value="ОТР">ОТР</option>
+                        <option value="ТР">ТР</option>
+                        <option value="ИПР">ИПР</option>
+                        <option value="ОИПР">ОИПР</option>
+                        <option value="С/Р">С/Р</option>
+                        <option value="К/Р">К/Р</option>
+                    </select>
+                </div>
+                <div>
+                    <label>Тип 2-го урока:</label>
+                    <select id="modal-type2">
+                        <option value="Р/У">Р/У</option>
+                        <option value="Д/З">Д/З</option>
+                        <option value="ОТР">ОТР</option>
+                        <option value="ТР">ТР</option>
+                        <option value="ИПР">ИПР</option>
+                        <option value="ОИПР">ОИПР</option>
+                        <option value="С/Р">С/Р</option>
+                        <option value="К/Р">К/Р</option>
+                    </select>
+                </div>
+            </div>
+
+            <label>Цвет колонки:</label>
+            <select id="modal-color">
+                <option value="none">Обычный (белый)</option>
+                <option value="otp">ОТР — Образец тестовой работы (персиковый)</option>
+                <option value="tp">ТР — Тестовая работа (зеленый)</option>
+                <option value="oipr">ОИПР — Образец итоговой проверочной (голубой)</option>
+                <option value="ipr">ИПР — Итоговая проверочная (оранжевый)</option>
+            </select>
+
+            <div class="row-2" style="margin-top: 14px;">
+                <button onclick="saveCellModal()">Сохранить</button>
+                <button class="btn-secondary" onclick="closeModal()">Отмена</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js?v=3"></script>
 </body>
 </html>
