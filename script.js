@@ -367,7 +367,6 @@ function renderAll() {
 }
 
 function renderJournalTables() {
-    const classSubjects = allSubjects.filter(s => s.class_id === classId).map(s => s.name);
     const studentId = getSelectedStudentId();
     const classId = getActiveClassId();
     const container = document.getElementById('journal-tables-container');
@@ -378,7 +377,14 @@ function renderJournalTables() {
         return;
     }
 
-    SUBJECTS.forEach(subj => {
+    const classSubjects = allSubjects.filter(s => s.class_id === classId).map(s => s.name);
+
+    if (!classSubjects.length) {
+        container.innerHTML = '<div class="card">Для этой группы пока не добавлены предметы.</div>';
+        return;
+    }
+
+    classSubjects.forEach(subj => {
         const block = document.createElement('div');
         block.className = 'subject-block';
 
