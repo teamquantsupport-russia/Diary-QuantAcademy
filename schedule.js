@@ -323,7 +323,7 @@ async function requestBrowserPushPermission() {
     }
 }
 
-function let realtimeSubscribed = false;
+let realtimeSubscribed = false;
 
 function subscribeRealtimeNotifications() {
     if (!currentProfile || realtimeSubscribed) return;
