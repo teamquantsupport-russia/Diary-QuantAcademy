@@ -799,51 +799,74 @@ async function deleteClass(id) {
 
 async function loadSubjectsList() {
     const { data } = await supabaseClient.from('subjects').select('*').order('id');
-    const listData = data || new Array();
-    SUBJECTS = listData.map(item => item.name);
+    allSubjects = data || new Array();
+    renderSubjectsAdmin();
+    updateGenSubjectsDropdown();
+}
 
+function updateGenSubjectsDropdown() {
+    const genClassId = parseInt(document.getElementById('gen-class')?.value, 10);
     const genSubj = document.getElementById('gen-subject');
-    if (genSubj) {
-        const prev = genSubj.value;
-        genSubj.innerHTML = '';
-        listData.forEach(s => {
-            const opt = document.createElement('option');
-            opt.value = s.name;
-            opt.textContent = s.name;
-            genSubj.appendChild(opt);
-        });
-        if (prev && SUBJECTS.includes(prev)) genSubj.value = prev;
-    }
+    if (!genSubj) return;
 
+    const filtered = allSubjects.filter(s => s.class_id === genClassId);
+    genSubj.innerHTML = '';
+    if (!filtered.length) {
+        const opt = document.createElement('option');
+        opt.value = '';
+        opt.textContent = 'Нет предметов у этой группы';
+        genSubj.appendChild(opt);
+        return;
+    }
+    filtered.forEach(s => {
+        const opt = document.createElement('option');
+        opt.value = s.name;
+        opt.textContent = s.name;
+        genSubj.appendChild(opt);
+    });
+}
+
+function renderSubjectsAdmin() {
     const container = document.getElementById('subjects-list');
-    if (container) {
-        container.innerHTML = '';
-        listData.forEach(s => {
-            const div = document.createElement('div');
-            div.style.cssText = 'display:flex; justify-content:space-between; align-items:center; padding:6px 0; border-bottom:1px solid #eee;';
+    const sel = document.getElementById('subj-class-select');
+    if (!container || !sel) return;
 
-            const label = document.createElement('span');
-            label.style.fontWeight = '700';
-            label.textContent = s.name;
-            div.appendChild(label);
+    const classId = parseInt(sel.value, 10);
+    const filtered = allSubjects.filter(s => s.class_id === classId);
+    container.innerHTML = '';
 
-            const btn = document.createElement('button');
-            btn.textContent = 'Удалить';
-            btn.style.cssText = 'background:#ef4444; padding:4px 10px; font-size:12px;';
-            btn.onclick = () => deleteSubject(s.id, s.name);
-
-            div.appendChild(btn);
-            container.appendChild(div);
-        });
+    if (!filtered.length) {
+        container.textContent = 'У этой группы пока нет предметов.';
+        return;
     }
+
+    filtered.forEach(s => {
+        const div = document.createElement('div');
+        div.style.cssText = 'display:flex; justify-content:space-between; align-items:center; padding:6px 0; border-bottom:1px solid #eee;';
+
+        const label = document.createElement('span');
+        label.style.fontWeight = '700';
+        label.textContent = s.name;
+        div.appendChild(label);
+
+        const btn = document.createElement('button');
+        btn.textContent = 'Удалить';
+        btn.style.cssText = 'background:#ef4444; padding:4px 10px; font-size:12px;';
+        btn.onclick = () => deleteSubject(s.id, s.name);
+
+        div.appendChild(btn);
+        container.appendChild(div);
+    });
 }
 
 async function addSubject() {
+    const classId = parseInt(document.getElementById('subj-class-select').value, 10);
     const input = document.getElementById('new-subject-name');
     const name = input.value.trim();
+    if (!classId) return alert('Сначала выберите или создайте группу!');
     if (!name) return alert('Введите название предмета!');
 
-    const { error } = await supabaseClient.from('subjects').insert(new Array({ name: name }));
+    const { error } = await supabaseClient.from('subjects').insert(new Array({ class_id: classId, name: name }));
     if (error) return alert('Ошибка: ' + error.message);
 
     input.value = '';
@@ -852,10 +875,12 @@ async function addSubject() {
 }
 
 async function deleteSubject(id, name) {
-    if (!confirm('Удалить предмет «' + name + '» из списка?')) return;
+    if (!confirm('Удалить предмет «' + name + '» у этой группы?')) return;
     await supabaseClient.from('subjects').delete().eq('id', id);
     await loadSubjectsList();
     renderAll();
+}
+
 }
 
 
