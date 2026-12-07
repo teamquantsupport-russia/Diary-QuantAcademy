@@ -13,7 +13,6 @@
     </div>
 
     <div id="hw-app" class="hidden" style="max-width: 960px; margin: 0 auto;">
-        <!-- Верхняя панель -->
         <div class="top-bar">
             <div>
                 <h2 id="hw-user-title">Загрузка...</h2>
@@ -21,19 +20,17 @@
                 <span id="hw-class-badge" class="badge" style="background:#e0e7ff; color:#3730a3; margin-left:6px;"></span>
             </div>
             <div class="nav-tabs">
-                <a href="index.html" style="text-decoration:none;"><button class="tab-btn">📊 Журнал оценок</button></a>
-                <button class="tab-btn active">📚 Домашние задания</button>
+                <a href="index.html" style="text-decoration:none;"><button class="tab-btn">Журнал оценок</button></a>
+                <button class="tab-btn active">Домашние задания</button>
                 <button class="btn-logout" onclick="signOutHw()">Выйти</button>
             </div>
         </div>
 
-        <!-- Фильтр группы для Учителя / Директора -->
         <div id="hw-staff-bar" class="card bar-inline hidden">
             <label><strong>Класс / Группа:</strong></label>
             <select id="hw-class-select" onchange="onHwClassChange()" style="max-width: 300px; margin:0;"></select>
         </div>
 
-        <!-- Форма добавления ДЗ (только для Учителя и Директора) -->
         <div id="hw-add-card" class="card hidden">
             <h3>Выдать новое домашнее задание</h3>
             <div class="form-grid">
@@ -47,13 +44,20 @@
                 </div>
             </div>
             <label>Текст задания:</label>
-            <input type="text" id="hw-task-text" placeholder="Например: § 14, решить задачи № 124–128">
-            <label>Ссылка на материалы / тест / видео (необязательно):</label>
-            <input type="url" id="hw-material-url" placeholder="https://...">
-            <button onclick="addHomework()" style="margin-top: 8px;">Опубликовать задание</button>
+            <input type="text" id="hw-task-text" placeholder="Например: Решить задачи с фото">
+            <div class="form-grid">
+                <div>
+                    <label>Ссылка на материалы / тест (необязательно):</label>
+                    <input type="url" id="hw-material-url" placeholder="https://...">
+                </div>
+                <div>
+                    <label>Прикрепить фото (необязательно):</label>
+                    <input type="file" id="hw-image-file" accept="image/*" style="padding:6px;">
+                </div>
+            </div>
+            <button id="btn-publish-hw" onclick="addHomework()" style="margin-top: 8px;">Опубликовать задание</button>
         </div>
 
-        <!-- Фильтр по предметам -->
         <div class="card bar-inline" style="justify-content: space-between; flex-wrap: wrap;">
             <div style="display:flex; align-items:center; gap:10px;">
                 <label><strong>Предмет:</strong></label>
@@ -63,12 +67,40 @@
             </div>
             <label style="display:flex; align-items:center; gap:6px; cursor:pointer; margin:0;">
                 <input type="checkbox" id="hw-hide-done" onchange="renderHomeworkList()" style="width:auto; margin:0;">
-                <span>Скрыть выполненные</span>
+                <span>Скрыть принятые / выполненные</span>
             </label>
         </div>
 
-        <!-- Список домашних заданий -->
         <div id="hw-list-container">Загрузка заданий...</div>
+    </div>
+
+    <!-- Модальное окно СДАЧИ ДЗ (для студента) -->
+    <div id="submit-modal" class="modal hidden">
+        <div class="modal-content" style="max-width: 500px;">
+            <h3 id="submit-modal-title">Сдача домашнего задания</h3>
+            <label>Ваш ответ или ссылка на код / документ:</label>
+            <textarea id="sub-answer-text" rows="4" style="width:100%; padding:10px; border:1px solid #d1d5db; border-radius:6px; font-family:inherit; font-size:14px; margin:6px 0 10px;" placeholder="Напишите решение или вставьте ссылку..."></textarea>
+            
+            <label>Прикрепить фото решения / скриншот:</label>
+            <input type="file" id="sub-image-file" accept="image/*" style="padding:6px;">
+            <div id="sub-existing-img-wrap" style="margin-bottom:10px;"></div>
+
+            <div class="row-2" style="margin-top: 12px;">
+                <button id="btn-send-sub" onclick="submitHomeworkAnswer()">Отправить на проверку</button>
+                <button class="btn-secondary" onclick="closeSubmitModal()">Отмена</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модальное окно ПРОВЕРКИ РАБОТ (для учителя / директора) -->
+    <div id="review-modal" class="modal hidden">
+        <div class="modal-content" style="max-width: 680px; max-height: 85vh; overflow-y: auto;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+                <h3 id="review-modal-title" style="margin:0;">Сданные работы</h3>
+                <button class="btn-logout" style="padding:5px 12px;" onclick="closeReviewModal()">Закрыть</button>
+            </div>
+            <div id="review-list-container"></div>
+        </div>
     </div>
 
     <script src="homework.js?v=2"></script>
