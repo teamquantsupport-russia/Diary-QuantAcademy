@@ -27,15 +27,18 @@ function initSchedulePage() {
     updatePushButtonVisibility();
 
     supabaseClient.auth.onAuthStateChange(async (event, session) => {
-        if (!session) {
+        if (event === 'SIGNED_OUT' || (!session && event === 'INITIAL_SESSION')) {
             window.location.href = 'index.html';
             return;
         }
-        document.getElementById('loading-box').classList.add('hidden');
-        document.getElementById('sch-app').classList.remove('hidden');
-        await loadSchContext(session.user);
+        if (session) {
+            document.getElementById('loading-box').classList.add('hidden');
+            document.getElementById('sch-app').classList.remove('hidden');
+            await loadSchContext(session.user);
+        }
     });
 }
+
 
 function toggleTheme() {
     const isDark = document.body.classList.toggle('dark-theme');
