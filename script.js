@@ -862,6 +862,4 @@ async function deleteSubject(id, name) {
     renderAll();
 }
 
-}
-
 
