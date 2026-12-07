@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Чат группы — QuantAcademy</title>
+    <link rel="stylesheet" href="style.css?v=15">
+</head>
+<body>
+
+    <div id="loading-box" class="auth-card" style="text-align:center;">
+        <h3>Проверка авторизации...</h3>
+    </div>
+
+    <div id="chat-app" class="hidden" style="max-width: 900px; margin: 0 auto;">
+        <div class="top-bar">
+            <div>
+                <h2 id="chat-user-title">Загрузка...</h2>
+                <span id="chat-role-badge" class="badge"></span>
+                <span id="chat-class-badge" class="badge" style="background:#e0e7ff; color:#3730a3; margin-left:6px;"></span>
+            </div>
+            <div class="nav-tabs">
+                <a href="index.html" style="text-decoration:none;"><button class="tab-btn">Журнал</button></a>
+                <a href="homework.html" style="text-decoration:none;"><button class="tab-btn">ДЗ</button></a>
+                <a href="schedule.html" style="text-decoration:none;"><button class="tab-btn">Расписание</button></a>
+                <a href="news.html" style="text-decoration:none;"><button class="tab-btn">Новости</button></a>
+                <button class="tab-btn active">Чат</button>
+                <div class="notif-wrapper">
+                    <button class="tab-btn" onclick="toggleNotifDropdown()" title="Уведомления">🔔<span id="notif-count" class="notif-badge hidden">0</span></button>
+                    <div id="notif-dropdown" class="notif-dropdown hidden">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; padding-bottom:6px; border-bottom:1px solid #e5e7eb;">
+                            <strong>Уведомления</strong>
+                            <button onclick="markAllNotifsRead()" style="padding:3px 8px; font-size:11px; background:#64748b;">Прочитать все</button>
+                        </div>
+                        <button id="btn-push-perm" onclick="requestBrowserPushPermission()" style="width:100%; margin-bottom:8px; padding:6px; font-size:12px; background:#059669;">Включить пуш-уведомления в браузере</button>
+                        <div id="notif-list">Нет уведомлений</div>
+                    </div>
+                </div>
+                <button class="tab-btn" onclick="toggleTheme()" id="theme-toggle-btn" title="Сменить тему">🌙</button>
+                <button class="btn-logout" onclick="signOutChat()">Выйти</button>
+            </div>
+        </div>
+
+        <!-- Выбор группы для Учителя / Директора -->
+        <div id="chat-staff-bar" class="card bar-inline hidden">
+            <label><strong>Чат группы:</strong></label>
+            <select id="chat-class-select" onchange="onChatClassChange()" style="max-width: 300px; margin:0;"></select>
+        </div>
+
+        <!-- Окно переписки -->
+        <div class="card">
+            <div id="chat-messages-box" class="chat-box">Загрузка сообщений...</div>
+
+            <!-- Панель ввода -->
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                <label for="chat-image-input" title="Прикрепить фото" style="cursor:pointer; padding:10px 12px; background:#e2e8f0; color:#1e293b; border-radius:6px; font-weight:700; margin:0;">📎 Фото</label>
+                <input type="file" id="chat-image-input" accept="image/*" class="hidden" onchange="onChatFileSelected()">
+                <input type="text" id="chat-text-input" placeholder="Напишите сообщение группе (Enter — отправить)..." style="flex:1; min-width:200px; margin:0;" onkeydown="if(event.key==='Enter') sendChatMessage()">
+                <button id="btn-send-chat" onclick="sendChatMessage()">Отправить</button>
+            </div>
+            <div id="chat-file-label" style="font-size:12px; color:#059669; margin-top:6px; font-weight:600;"></div>
+        </div>
+    </div>
+
+    <script src="chat.js?v=1"></script>
+</body>
+</html>
