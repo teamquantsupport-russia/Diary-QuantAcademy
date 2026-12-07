@@ -473,53 +473,209 @@ function renderJournalTables() {
     });
 }
 
+function getWorkAvgByMonths(studentId, classId, subj, workTypes, monthsArr) {
+    const matchingSlotIds = allSlots
+        .filter(s => {
+            if (s.class_id !== classId || s.subject !== subj) return false;
+            const month = parseInt(s.lesson_date.split('-').at(1), 10);
+            if (!monthsArr.includes(month)) return false;
+            return workTypes.includes(s.type_1) || workTypes.includes(s.type_2);
+        })
+        .map(s => s.id);
+
+    const nums = allGrades
+        .filter(g => g.student_id === studentId && matchingSlotIds.includes(g.slot_id))
+        .map(g => parseFloat(g.grade_val))
+        .filter(n => !isNaN(n));
+
+    return nums.length ? (nums.reduce((a, b) => a + b, 0) / nums.length).toFixed(2) : '—';
+}
+
+function getQuarterAutoAvg(studentId, classId, subj, quarter) {
+    const slotIds = allSlots
+        .filter(s => s.class_id === classId && s.quarter === quarter && s.subject === subj)
+        .map(s => s.id);
+
+    const nums = allGrades
+        .filter(g => g.student_id === studentId && slotIds.includes(g.slot_id))
+        .map(g => parseFloat(g.grade_val))
+        .filter(n => !isNaN(n));
+
+    return nums.length ? (nums.reduce((a, b) => a + b, 0) / nums.length) : null;
+}
+
+async function promptFinalGrade(studentId, classId, subj, periodKey, labelTitle) {
+    if (!isStaff()) return;
+    const existing = allFinalGrades.find(
+        f => f.student_id === studentId && f.class_id === classId && f.subject === subj && f.period_key === periodKey
+    );
+    const currentVal = existing ? existing.grade_val : '';
+    const input = prompt(
+        'Итоговая оценка (' + subj + ' — ' + labelTitle + ').\nВведите оценку (5, 4, 3, 2, Н/А) или оставьте пустым для авторасчёта:',
+        currentVal
+    );
+    if (input === null) return;
+
+    const cleanVal = input.trim();
+    if (!cleanVal) {
+        await supabaseClient.from('final_grades').delete().match({
+            student_id: studentId,
+            class_id: classId,
+            subject: subj,
+            period_key: periodKey
+        });
+    } else {
+        await supabaseClient.from('final_grades').upsert(
+            new Array({
+                student_id: studentId,
+                class_id: classId,
+                subject: subj,
+                period_key: periodKey,
+                grade_val: cleanVal
+            }),
+            { onConflict: 'student_id,class_id,subject,period_key' }
+        );
+    }
+    await refreshJournalData();
+}
+
+function makeSummaryCell(studentId, classId, subj, periodKey, labelTitle, autoVal, extraClass) {
+    const manual = allFinalGrades.find(
+        f => f.student_id === studentId && f.class_id === classId && f.subject === subj && f.period_key === periodKey
+    );
+    const displayVal = manual ? manual.grade_val : autoVal;
+    const cls = (extraClass || '') + (isStaff() ? ' clickable-cell' : '');
+    const td = makeCell(displayVal, cls);
+
+    if (manual) {
+        td.style.fontWeight = '800';
+        td.title = 'Выставлено вручную (авторасчёт: ' + autoVal + ')';
+    }
+    if (isStaff()) {
+        td.onclick = () => promptFinalGrade(studentId, classId, subj, periodKey, labelTitle);
+    }
+    return td;
+}
+
 function renderSummaryTable() {
-    const classSubjects = allSubjects.filter(s => s.class_id === classId).map(s => s.name);
     const studentId = getSelectedStudentId();
     const classId = getActiveClassId();
-    const tbl = document.getElementById('summary-table');
-    tbl.innerHTML = '';
+    const tbl1 = document.getElementById('summary-table-part1');
+    const tbl2 = document.getElementById('summary-table-part2');
+    if (!tbl1 || !tbl2) return;
+
+    tbl1.innerHTML = '';
+    tbl2.innerHTML = '';
     if (!studentId) return;
 
-    const header = document.createElement('tr');
-    header.className = 'date-row';
-    const headers = new Array('ПРЕДМЕТ', '1 четв', '2 четв', '3 четв', '4 четв', 'ГОД');
-    headers.forEach(h => header.appendChild(makeCell(h)));
-    tbl.appendChild(header);
+    const classSubjects = allSubjects.filter(s => s.class_id === classId).map(s => s.name);
 
-    const yearAvgs = new Array();
-    const quarters = new Array(1, 2, 3, 4);
+    // === ЧАСТЬ I (1 и 2 четверть) ===
+    const h1 = document.createElement('tr');
+    h1.className = 'date-row';
+    const cols1 = new Array(
+        new Array('ПРЕДМЕТ', ''),
+        new Array('ОТР ОКТ', 'bg-otp'),
+        new Array('ТР ОКТ', 'bg-tp'),
+        new Array('1 четв', ''),
+        new Array('ОТР ДЕК', 'bg-otp'),
+        new Array('ТР ДЕК', 'bg-tp'),
+        new Array('2 четв', '')
+    );
+    cols1.forEach(c => h1.appendChild(makeCell(c.at(0), c.at(1))));
+    tbl1.appendChild(h1);
 
-    SUBJECTS.forEach(subj => {
-        const tr = document.createElement('tr');
-        tr.appendChild(makeCell(subj, 'label-col'));
+    // === ЧАСТЬ II (3, 4 четверть, ГОД, АТТ) ===
+    const h2 = document.createElement('tr');
+    h2.className = 'date-row';
+    const cols2 = new Array(
+        new Array('ПРЕДМЕТ', ''),
+        new Array('ОТР ФЕВ', 'bg-otp'),
+        new Array('ТР ФЕВ', 'bg-tp'),
+        new Array('3 четв', ''),
+        new Array('ОТР МАРТ', 'bg-otp'),
+        new Array('ТР МАРТ', 'bg-tp'),
+        new Array('ОИПР МАЙ', 'bg-oipr'),
+        new Array('ИПР МАЙ', 'bg-ipr'),
+        new Array('4 четв', ''),
+        new Array('ГОД', 'itog-col'),
+        new Array('АТТ', 'itog-col')
+    );
+    cols2.forEach(c => h2.appendChild(makeCell(c.at(0), c.at(1))));
+    tbl2.appendChild(h2);
 
-        const qAvgs = quarters.map(q => {
-            const slotIds = allSlots.filter(s => s.class_id === classId && s.quarter === q && s.subject === subj).map(s => s.id);
-            const nums = allGrades
-                .filter(g => g.student_id === studentId && slotIds.includes(g.slot_id))
-                .map(g => parseFloat(g.grade_val))
-                .filter(n => !isNaN(n));
-            return nums.length ? (nums.reduce((a, b) => a + b, 0) / nums.length) : null;
-        });
+    const yearNumericList = new Array();
 
-        qAvgs.forEach(v => tr.appendChild(makeCell(v !== null ? v.toFixed(2) : '—')));
+    classSubjects.forEach(subj => {
+        // Строка для Части I
+        const r1 = document.createElement('tr');
+        r1.appendChild(makeCell(subj, 'label-col'));
 
-        const validQs = qAvgs.filter(v => v !== null);
-        const yearAvg = validQs.length ? (validQs.reduce((a, b) => a + b, 0) / validQs.length) : null;
-        if (yearAvg !== null) yearAvgs.push(yearAvg);
+        const otpOct = getWorkAvgByMonths(studentId, classId, subj, new Array('ОТР', 'ОТП'), new Array(9, 10));
+        const trOct = getWorkAvgByMonths(studentId, classId, subj, new Array('ТР', 'ТП'), new Array(9, 10));
+        const q1Auto = getQuarterAutoAvg(studentId, classId, subj, 1);
 
-        tr.appendChild(makeCell(yearAvg !== null ? yearAvg.toFixed(2) : '—', 'itog-col'));
-        tbl.appendChild(tr);
+        const otpDec = getWorkAvgByMonths(studentId, classId, subj, new Array('ОТР', 'ОТП'), new Array(11, 12));
+        const trDec = getWorkAvgByMonths(studentId, classId, subj, new Array('ТР', 'ТП'), new Array(11, 12));
+        const q2Auto = getQuarterAutoAvg(studentId, classId, subj, 2);
+
+        r1.appendChild(makeSummaryCell(studentId, classId, subj, 'otp_oct', 'ОТР ОКТ', otpOct, 'bg-otp'));
+        r1.appendChild(makeSummaryCell(studentId, classId, subj, 'tr_oct', 'ТР ОКТ', trOct, 'bg-tp'));
+        r1.appendChild(makeSummaryCell(studentId, classId, subj, 'q1', '1 четверть', q1Auto !== null ? q1Auto.toFixed(2) : '—', 'itog-col'));
+
+        r1.appendChild(makeSummaryCell(studentId, classId, subj, 'otp_dec', 'ОТР ДЕК', otpDec, 'bg-otp'));
+        r1.appendChild(makeSummaryCell(studentId, classId, subj, 'tr_dec', 'ТР ДЕК', trDec, 'bg-tp'));
+        r1.appendChild(makeSummaryCell(studentId, classId, subj, 'q2', '2 четверть', q2Auto !== null ? q2Auto.toFixed(2) : '—', 'itog-col'));
+        tbl1.appendChild(r1);
+
+        // Строка для Части II
+        const r2 = document.createElement('tr');
+        r2.appendChild(makeCell(subj, 'label-col'));
+
+        const otpFeb = getWorkAvgByMonths(studentId, classId, subj, new Array('ОТР', 'ОТП'), new Array(1, 2));
+        const trFeb = getWorkAvgByMonths(studentId, classId, subj, new Array('ТР', 'ТП'), new Array(1, 2));
+        const q3Auto = getQuarterAutoAvg(studentId, classId, subj, 3);
+
+        const otpMar = getWorkAvgByMonths(studentId, classId, subj, new Array('ОТР', 'ОТП'), new Array(3, 4));
+        const trMar = getWorkAvgByMonths(studentId, classId, subj, new Array('ТР', 'ТП'), new Array(3, 4));
+        const oiprMay = getWorkAvgByMonths(studentId, classId, subj, new Array('ОИПР'), new Array(4, 5));
+        const iprMay = getWorkAvgByMonths(studentId, classId, subj, new Array('ИПР'), new Array(5));
+        const q4Auto = getQuarterAutoAvg(studentId, classId, subj, 4);
+
+        const validQs = new Array(q1Auto, q2Auto, q3Auto, q4Auto).filter(v => v !== null);
+        const yearAuto = validQs.length ? (validQs.reduce((a, b) => a + b, 0) / validQs.length).toFixed(2) : '—';
+
+        const manualYear = allFinalGrades.find(
+            f => f.student_id === studentId && f.class_id === classId && f.subject === subj && f.period_key === 'year'
+        );
+        const effectiveYearNum = parseFloat(manualYear ? manualYear.grade_val : yearAuto);
+        if (!isNaN(effectiveYearNum)) yearNumericList.push(effectiveYearNum);
+
+        r2.appendChild(makeSummaryCell(studentId, classId, subj, 'otp_feb', 'ОТР ФЕВ', otpFeb, 'bg-otp'));
+        r2.appendChild(makeSummaryCell(studentId, classId, subj, 'tr_feb', 'ТР ФЕВ', trFeb, 'bg-tp'));
+        r2.appendChild(makeSummaryCell(studentId, classId, subj, 'q3', '3 четверть', q3Auto !== null ? q3Auto.toFixed(2) : '—', 'itog-col'));
+
+        r2.appendChild(makeSummaryCell(studentId, classId, subj, 'otp_mar', 'ОТР МАРТ', otpMar, 'bg-otp'));
+        r2.appendChild(makeSummaryCell(studentId, classId, subj, 'tr_mar', 'ТР МАРТ', trMar, 'bg-tp'));
+        r2.appendChild(makeSummaryCell(studentId, classId, subj, 'oipr_may', 'ОИПР МАЙ', oiprMay, 'bg-oipr'));
+        r2.appendChild(makeSummaryCell(studentId, classId, subj, 'ipr_may', 'ИПР МАЙ', iprMay, 'bg-ipr'));
+        r2.appendChild(makeSummaryCell(studentId, classId, subj, 'q4', '4 четверть', q4Auto !== null ? q4Auto.toFixed(2) : '—', 'itog-col'));
+
+        r2.appendChild(makeSummaryCell(studentId, classId, subj, 'year', 'ГОДОВАЯ', yearAuto, 'itog-col'));
+        r2.appendChild(makeSummaryCell(studentId, classId, subj, 'att', 'АТТ (Итог)', yearAuto, 'itog-col'));
+        tbl2.appendChild(r2);
     });
 
-    const totalYear = yearAvgs.length ? (yearAvgs.reduce((a, b) => a + b, 0) / yearAvgs.length).toFixed(2) : '—';
-    const footer = document.createElement('tr');
-    footer.appendChild(makeCell('ГОД ИТОГ:', 'itog-col'));
-    const totalCell = makeCell(totalYear, '', { colspan: '5' });
-    totalCell.style.cssText = 'font-weight:700; font-size:16px;';
-    footer.appendChild(totalCell);
-    tbl.appendChild(footer);
+    const totalYearStr = yearNumericList.length
+        ? (yearNumericList.reduce((a, b) => a + b, 0) / yearNumericList.length).toFixed(2)
+        : '—';
+
+    const f2 = document.createElement('tr');
+    f2.appendChild(makeCell('ГОД ИТОГ:', 'itog-col'));
+    const totalTd = makeCell(totalYearStr, '', { colspan: '10' });
+    totalTd.style.cssText = 'font-weight:800; font-size:16px; background:#fef9c3;';
+    f2.appendChild(totalTd);
+    tbl2.appendChild(f2);
 }
 
 function openCellModal(slotId, lessonNum) {
