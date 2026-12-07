@@ -36,6 +36,7 @@
                 <button class="tab-btn" onclick="switchTab('summary')">Итоги года</button>
                 <button class="tab-btn" onclick="switchTab('codes')">Справочник кодов</button>
                 <button id="tab-admin-btn" class="tab-btn hidden" onclick="switchTab('admin')">Управление и Генератор</button>
+                <button class="tab-btn" onclick="toggleTheme()" id="theme-toggle-btn" title="Сменить тему">🌙</button>
                 <button class="btn-logout" onclick="signOut()">Выйти</button>
             </div>
         </div>
@@ -61,6 +62,32 @@
                 <button class="q-btn" onclick="selectQuarter(4)">4 четверть</button>
             </div>
 
+            <!-- Фильтры журнала -->
+            <div class="card bar-inline" style="flex-wrap: wrap; gap: 12px;">
+                <div style="min-width: 180px;">
+                    <label><strong>Предмет:</strong></label>
+                    <select id="j-filter-subject" onchange="renderJournalTables()" style="margin:0;">
+                        <option value="ALL">Все предметы</option>
+                    </select>
+                </div>
+                <div style="min-width: 180px;">
+                    <label><strong>Тип работы:</strong></label>
+                    <select id="j-filter-type" onchange="renderJournalTables()" style="margin:0;">
+                        <option value="ALL">Все работы</option>
+                        <option value="ОТР">ОТР / ОТП</option>
+                        <option value="ТР">ТР / ТП</option>
+                        <option value="ОИПР">ОИПР</option>
+                        <option value="ИПР">ИПР</option>
+                        <option value="С/Р">С/Р и К/Р</option>
+                    </select>
+                </div>
+                <div style="min-width: 160px;">
+                    <label><strong>Дата (например 10/10):</strong></label>
+                    <input type="text" id="j-filter-date" oninput="renderJournalTables()" placeholder="Все даты..." style="margin:0;">
+                </div>
+            </div>
+
+
             <div id="journal-tables-container">Загрузка журнала...</div>
 
             <!-- Легенда цветов -->
@@ -75,6 +102,17 @@
 
         <!-- ВКЛАДКА 2: ИТОГОВАЯ ВЕДОМОСТЬ -->
         <div id="tab-summary" class="hidden">
+            
+            <div class="card">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+                    <h3 style="margin:0;">Сводная ведомость — ЧАСТЬ I (1–2 четверти)</h3>
+                    <button onclick="exportSummaryToExcel()" style="background:#059669;">📥 Скачать ведомость в Excel</button>
+                </div>
+                <div class="table-scroll">
+                    <table class="excel-table" id="summary-table-part1"></table>
+                </div>
+            </div>
+            
             <div class="card">
                 <h3>Сводная ведомость — ЧАСТЬ I (1–2 четверти)</h3>
                 <div class="table-scroll">
@@ -187,6 +225,7 @@
     <div id="cell-modal" class="modal hidden">
         <div class="modal-content">
             <h3 id="modal-title">Редактирование урока</h3>
+            <button id="btn-open-bulk" onclick="openBulkModalFromCell()" style="width:100%; background:#059669; margin-bottom:10px;">👥 Выставить оценки всему классу на эту дату</button>
             <label>Оценка или код (5, 4, 3, 2, АЗ, УП, Н, Б, НУ, НУ*):</label>
             <input type="text" id="modal-grade" placeholder="Оставьте пустым для очистки">
             
@@ -239,8 +278,20 @@
             </div>
         </div>
     </div>
-
-    <script src="script.js?v=15"></script>
+    
+    <!-- Модальное окно МАССОВОГО выставления оценок классу -->
+    <div id="bulk-modal" class="modal hidden">
+        <div class="modal-content" style="max-width: 600px; max-height: 85vh; overflow-y: auto;">
+            <h3 id="bulk-modal-title">Оценки всему классу</h3>
+            <p style="font-size:13px; color:#6b7280; margin-bottom:10px;">Укажите оценки за 1-й и 2-й урок (оставьте пустым, если оценка не ставится):</p>
+            <div id="bulk-students-list"></div>
+            <div class="row-2" style="margin-top: 14px;">
+                <button id="btn-save-bulk" onclick="saveBulkGrades()">Сохранить всем</button>
+                <button class="btn-secondary" onclick="closeBulkModal()">Отмена</button>
+            </div>
+        </div>
+    </div>
+    <script src="script.js?v=16"></script>
 </body>
 </html>
 
