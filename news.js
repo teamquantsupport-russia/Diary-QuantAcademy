@@ -15,7 +15,7 @@ sdkScript.onload = () => {
 };
 document.head.appendChild(sdkScript);
 
-function initNewsPage() {
+async function initNewsPage() {
     if (localStorage.getItem('qa_dark_theme') === '1') {
         document.body.classList.add('dark-theme');
         const tBtn = document.getElementById('theme-toggle-btn');
@@ -23,18 +23,20 @@ function initNewsPage() {
     }
     updatePushButtonVisibility();
 
-    supabaseClient.auth.onAuthStateChange(async (event, session) => {
-        if (event === 'SIGNED_OUT' || (!session && event === 'INITIAL_SESSION')) {
-            window.location.href = 'index.html';
-            return;
+    const { data } = await supabaseClient.auth.getSession();
+    if (!data || !data.session) {
+        const box = document.getElementById('loading-box');
+        if (box) {
+            box.innerHTML = '<h3>Вы не авторизованы</h3><p style="margin:10px 0;">Сначала войдите в систему на главной странице.</p><a href="index.html"><button>Перейти ко входу</button></a>';
         }
-        if (session) {
-            document.getElementById('loading-box').classList.add('hidden');
-            document.getElementById('news-app').classList.remove('hidden');
-            await loadNewsContext(session.user);
-        }
-    });
+        return;
+    }
+
+    document.getElementById('loading-box').classList.add('hidden');
+    document.getElementById('news-app').classList.remove('hidden');
+    await loadNewsContext(data.session.user);
 }
+
 
 function toggleTheme() {
     const isDark = document.body.classList.toggle('dark-theme');
