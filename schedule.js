@@ -39,7 +39,6 @@ function initSchedulePage() {
     });
 }
 
-
 function toggleTheme() {
     const isDark = document.body.classList.toggle('dark-theme');
     localStorage.setItem('qa_dark_theme', isDark ? '1' : '0');
@@ -215,8 +214,48 @@ async function refreshSchedule() {
     renderScheduleGrid();
 }
 
+function renderScheduleGrid() {
+    const container = document.getElementById('sch-grid');
+    if (!container) return;
+    container.innerHTML = '';
+
+    const activeClassId = getActiveClassId();
+    if (!activeClassId) return;
+
+    const classSchedule = allSchedule.filter(s => s.class_id === activeClassId);
+    let hasAnyDay = false;
+
+    for (let day = 1; day <= 7; day++) {
+        const dayLessons = classSchedule.filter(s => s.day_of_week === day);
+        if (!dayLessons.length) continue;
+        hasAnyDay = true;
+
+        const card = document.createElement('div');
+        card.className = 'card';
+        
+        const header = document.createElement('h3');
+        header.textContent = DAYS_NAMES[day];
+        header.style.marginTop = '0';
+        header.style.color = '#2563eb';
+        card.appendChild(header);
+
+        dayLessons.forEach(lesson => {
+            const row = document.createElement('div');
+            row.style.cssText = 'display:flex; align-items:flex-start; justify-content:space-between; padding:10px 0; border-bottom:1px solid #e5e7eb;';
+
+            const info = document.createElement('div');
+            
+            const numDiv = document.createElement('div');
+            numDiv.style.cssText = 'font-weight:600; font-size:15px; margin-bottom:4px;';
+            numDiv.textContent = lesson.lesson_num + '. ' + lesson.subject + ' (' + lesson.time_range + ')';
+            info.appendChild(numDiv);
+
+            if (lesson.teacher_name) {
+                const tDiv = document.createElement('div');
+                tDiv.style.cssText = 'font-size:13px; color:#4b5563;';
                 tDiv.textContent = 'Преподаватель: ' + lesson.teacher_name;
                 info.appendChild(tDiv);
+            }
 
             if (lesson.room_or_link) {
                 const rDiv = document.createElement('div');
@@ -247,9 +286,10 @@ async function refreshSchedule() {
             }
 
             card.appendChild(row);
+        });
 
         container.appendChild(card);
-    });
+    }
 
     if (!hasAnyDay) {
         const empty = document.createElement('div');
