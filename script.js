@@ -724,3 +724,46 @@ function fillCodesReference() {
     container.appendChild(buildRefTable('Виды работ и отметки', new Array('Код', 'Расшифровка'), WORK_TYPES_REF));
     container.appendChild(buildRefTable('Коды причин (из классификатора)', new Array('Номер', 'Причина'), REASONS_LIST.slice(1)));
 }
+
+function renderClassesAdmin() {
+    const container = document.getElementById('classes-list');
+    if (!container) return;
+    container.innerHTML = '';
+    allClasses.forEach(c => {
+        const div = document.createElement('div');
+        div.style.cssText = 'display:flex; justify-content:space-between; align-items:center; padding:6px 0; border-bottom:1px solid #eee;';
+
+        const label = document.createElement('span');
+        label.style.fontWeight = '700';
+        label.textContent = c.name;
+        div.appendChild(label);
+
+        const btn = document.createElement('button');
+        btn.textContent = 'Удалить';
+        btn.style.cssText = 'background:#ef4444; padding:4px 10px; font-size:12px;';
+        btn.onclick = () => deleteClass(c.id);
+
+        div.appendChild(btn);
+        container.appendChild(div);
+    });
+}
+
+async function addClass() {
+    const nameInput = document.getElementById('new-class-name');
+    const name = nameInput.value.trim();
+    if (!name) return alert('Введите название класса или группы!');
+    const { error } = await supabaseClient.from('classes').insert(new Array({ name: name }));
+    if (error) return alert('Ошибка: ' + error.message);
+    nameInput.value = '';
+    await loadClassesList();
+    await loadStudentsAndUsers();
+}
+
+async function deleteClass(id) {
+    if (!confirm('Удалить группу? Все уроки этой группы также будут удалены.')) return;
+    await supabaseClient.from('classes').delete().eq('id', id);
+    await loadClassesList();
+    await loadStudentsAndUsers();
+    await refreshJournalData();
+}
+
