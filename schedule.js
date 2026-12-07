@@ -217,7 +217,6 @@ async function refreshSchedule() {
 
                 tDiv.textContent = 'Преподаватель: ' + lesson.teacher_name;
                 info.appendChild(tDiv);
-            }
 
             if (lesson.room_or_link) {
                 const rDiv = document.createElement('div');
