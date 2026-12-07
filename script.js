@@ -10,6 +10,7 @@ let allSlots = new Array();
 let allGrades = new Array();
 let allHolidays = new Array();
 let modalContext = null;
+let allFinalGrades = new Array();
 
 let allSubjects = new Array();
 
@@ -304,10 +305,12 @@ async function refreshJournalData() {
     const { data: slots } = await supabaseClient.from('journal_slots').select('*').order('lesson_date');
     const { data: grades } = await supabaseClient.from('grades').select('*');
     const { data: holidays } = await supabaseClient.from('holidays').select('*').order('start_date');
+    const { data: finals } = await supabaseClient.from('final_grades').select('*');
 
     allSlots = slots || new Array();
     allGrades = grades || new Array();
     allHolidays = holidays || new Array();
+    allFinalGrades = finals || new Array();
 
     renderHolidays();
     renderAll();
