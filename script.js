@@ -124,25 +124,6 @@ async function loadClassesList() {
     updateGenSubjectsDropdown();
 }
 
-    const staffSel = document.getElementById('staff-class-select');
-    const genSel = document.getElementById('gen-class');
-    const selects = new Array(staffSel, genSel);
-    selects.forEach(sel => {
-        if (!sel) return;
-        const prev = sel.value;
-        sel.innerHTML = '';
-        allClasses.forEach(c => {
-            const opt = document.createElement('option');
-            opt.value = c.id;
-            opt.textContent = c.name;
-            sel.appendChild(opt);
-        });
-        if (prev) sel.value = prev;
-    });
-
-    renderClassesAdmin();
-}
-
 async function signUp() {
     const fullName = document.getElementById('full-name').value.trim();
     const classId = document.getElementById('reg-class-select').value;
