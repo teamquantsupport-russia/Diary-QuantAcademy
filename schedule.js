@@ -2,7 +2,6 @@ const SUPABASE_URL = 'https://' + 'snawexvsgtzdkugjxuwd' + '.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNuYXdleHZzZ3R6ZGt1Z2p4dXdkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY2NDA1MzMsImV4cCI6MjExMjIxNjUzM30.G9rMq6HI9LghVHoNfMO3IRGADQ0ZAGtGGONZBxcIaGw';
 
 let supabaseClient;
-let realtimeChannel = null;
 let currentProfile = null;
 let allClasses = new Array();
 let allSubjects = new Array();
@@ -324,10 +323,14 @@ async function requestBrowserPushPermission() {
     }
 }
 
+function let realtimeSubscribed = false;
+
 function subscribeRealtimeNotifications() {
-    if (!currentProfile) return;
+    if (!currentProfile || realtimeSubscribed) return;
+    realtimeSubscribed = true;
+
     supabaseClient
-        .channel('notifs_' + currentProfile.id)
+        .channel('notifs_' + currentProfile.id + '_' + Date.now())
         .on('postgres_changes', {
             event: 'INSERT',
             schema: 'public',
