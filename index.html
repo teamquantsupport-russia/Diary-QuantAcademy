@@ -102,12 +102,13 @@
                 <div id="classes-list" style="margin-top: 12px;"></div>
             </div>
 
-            <!-- Управление предметами -->
+                       <!-- Управление предметами -->
             <div class="card">
-                <h3>Учебные предметы</h3>
-                <div class="row-2" style="grid-template-columns: 3fr 1fr; align-items: center;">
-                    <input type="text" id="new-subject-name" placeholder="Название предмета (например: ФИЗ, ИСТ, Программирование)" style="margin:0;">
-                    <button onclick="addSubject()">Добавить предмет</button>
+                <h3>Учебные предметы группы</h3>
+                <div class="row-2" style="grid-template-columns: 2fr 3fr 1fr; align-items: center;">
+                    <select id="subj-class-select" onchange="renderSubjectsAdmin()" style="margin:0;"></select>
+                    <input type="text" id="new-subject-name" placeholder="Название предмета (например: ФИЗ, ИСТ)" style="margin:0;">
+                    <button onclick="addSubject()">Добавить</button>
                 </div>
                 <div id="subjects-list" style="margin-top: 12px;"></div>
             </div>
