@@ -216,7 +216,7 @@ async function refreshSchedule() {
 }
 
 function renderScheduleGrid() {
-    const container = document.getElementById('sch-grid');
+    const container = document.getElementById('sch-grid-container');
     if (!container) return;
     container.innerHTML = '';
 
