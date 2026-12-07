@@ -271,7 +271,6 @@ function renderHomeworkList() {
         card.appendChild(left);
 
         const right = document.createElement('div');
-              const right = document.createElement('div');
         right.style.cssText = 'display:flex; flex-direction:column; align-items:flex-end; gap:8px;';
 
         const doneLabel = document.createElement('label');
