@@ -247,7 +247,6 @@ async function refreshSchedule() {
             }
 
             card.appendChild(row);
-        }
 
         container.appendChild(card);
     });
