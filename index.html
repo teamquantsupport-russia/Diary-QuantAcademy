@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Электронный журнал и дневник</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- Блок входа / регистрации -->
+<div id="auth-section" class="card">
+    <h2>Вход в систему</h2>
+    <input type="text" id="full-name" placeholder="ФИО (только при регистрации)">
+    <select id="role-select">
+        <option value="student">Я Студент</option>
+        <option value="teacher">Я Учитель</option>
+    </select>
+    <input type="email" id="email" placeholder="Email">
+    <input type="password" id="password" placeholder="Пароль (минимум 6 символов)">
+    <button onclick="signIn()">Войти</button>
+    <button onclick="signUp()" class="btn-secondary">Зарегистрироваться</button>
+    <p id="auth-msg" class="error-msg"></p>
+</div>
+
+<!-- Рабочая область -->
+<div id="app-section" class="hidden">
+    <!-- Шапка профиля -->
+    <div class="card header-row">
+        <div>
+            <h2 id="user-title">Загрузка...</h2>
+            <span id="user-role-badge" class="badge"></span>
+        </div>
+        <button class="btn-logout" onclick="signOut()">Выйти</button>
+    </div>
+
+    <!-- Панель УЧИТЕЛЯ (скрыта для студентов) -->
+    <div id="teacher-panel" class="card hidden">
+        <h3>Выставить оценку</h3>
+        <label>Выберите студента:</label>
+        <select id="student-select">
+            <option value="">Загрузка списка студентов...</option>
+        </select>
+        <input type="text" id="subject" placeholder="Предмет (например, Математика)">
+        <div class="row-2">
+            <input type="text" id="grade" placeholder="Оценка (5, 4, Зачет)">
+            <input type="date" id="lesson-date">
+        </div>
+        <input type="text" id="comment" placeholder="Комментарий к работе">
+        <button onclick="addGrade()">Сохранить оценку</button>
+    </div>
+
+    <!-- Статистика СТУДЕНТА (скрыта для учителей) -->
+    <div id="student-stats" class="card hidden">
+        <div class="stats-box">
+            <span>Средний балл:</span>
+            <strong id="avg-grade">—</strong>
+        </div>
+    </div>
+
+    <!-- Журнал / Дневник -->
+    <div class="card">
+        <h3 id="list-title">Оценки</h3>
+        <div id="entries-list">Загрузка...</div>
+    </div>
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>
