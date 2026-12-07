@@ -26,8 +26,9 @@ function initSchedulePage() {
     }
     updatePushButtonVisibility();
 
+    // ИСПРАВЛЕННЫЙ БЛОК АВТОРИЗАЦИИ
     supabaseClient.auth.onAuthStateChange(async (event, session) => {
-        if (event === 'SIGNED_OUT' || (!session && event === 'INITIAL_SESSION')) {
+        if (event === 'SIGNED_OUT') {
             window.location.href = 'index.html';
             return;
         }
