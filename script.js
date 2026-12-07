@@ -11,7 +11,7 @@ let allGrades = new Array();
 let allHolidays = new Array();
 let modalContext = null;
 
-const SUBJECTS = new Array('МАТ', 'АНГЛ', 'МУЗ', 'ТВЗ');
+let SUBJECTS = new Array();
 
 const WORK_TYPES_REF = new Array(
     new Array('Р/У', 'Работа на уроке'),
@@ -69,6 +69,7 @@ document.head.appendChild(sdkScript);
 async function initApp() {
     fillCodesReference();
     await loadClassesList();
+    await loadSubjectsList();
     supabaseClient.auth.onAuthStateChange(async (event, session) => {
         if (session) {
             document.getElementById('auth-section').classList.add('hidden');
@@ -766,4 +767,66 @@ async function deleteClass(id) {
     await loadStudentsAndUsers();
     await refreshJournalData();
 }
+
+async function loadSubjectsList() {
+    const { data } = await supabaseClient.from('subjects').select('*').order('id');
+    const listData = data || new Array();
+    SUBJECTS = listData.map(item => item.name);
+
+    const genSubj = document.getElementById('gen-subject');
+    if (genSubj) {
+        const prev = genSubj.value;
+        genSubj.innerHTML = '';
+        listData.forEach(s => {
+            const opt = document.createElement('option');
+            opt.value = s.name;
+            opt.textContent = s.name;
+            genSubj.appendChild(opt);
+        });
+        if (prev && SUBJECTS.includes(prev)) genSubj.value = prev;
+    }
+
+    const container = document.getElementById('subjects-list');
+    if (container) {
+        container.innerHTML = '';
+        listData.forEach(s => {
+            const div = document.createElement('div');
+            div.style.cssText = 'display:flex; justify-content:space-between; align-items:center; padding:6px 0; border-bottom:1px solid #eee;';
+
+            const label = document.createElement('span');
+            label.style.fontWeight = '700';
+            label.textContent = s.name;
+            div.appendChild(label);
+
+            const btn = document.createElement('button');
+            btn.textContent = 'Удалить';
+            btn.style.cssText = 'background:#ef4444; padding:4px 10px; font-size:12px;';
+            btn.onclick = () => deleteSubject(s.id, s.name);
+
+            div.appendChild(btn);
+            container.appendChild(div);
+        });
+    }
+}
+
+async function addSubject() {
+    const input = document.getElementById('new-subject-name');
+    const name = input.value.trim();
+    if (!name) return alert('Введите название предмета!');
+
+    const { error } = await supabaseClient.from('subjects').insert(new Array({ name: name }));
+    if (error) return alert('Ошибка: ' + error.message);
+
+    input.value = '';
+    await loadSubjectsList();
+    renderAll();
+}
+
+async function deleteSubject(id, name) {
+    if (!confirm('Удалить предмет «' + name + '» из списка?')) return;
+    await supabaseClient.from('subjects').delete().eq('id', id);
+    await loadSubjectsList();
+    renderAll();
+}
+
 
