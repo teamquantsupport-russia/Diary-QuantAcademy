@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Домашние задания — QuantAcademy</title>
+    <link rel="stylesheet" href="style.css?v=8">
+</head>
+<body>
+
+    <div id="loading-box" class="auth-card" style="text-align:center;">
+        <h3>Проверка авторизации...</h3>
+    </div>
+
+    <div id="hw-app" class="hidden" style="max-width: 960px; margin: 0 auto;">
+        <!-- Верхняя панель -->
+        <div class="top-bar">
+            <div>
+                <h2 id="hw-user-title">Загрузка...</h2>
+                <span id="hw-role-badge" class="badge"></span>
+                <span id="hw-class-badge" class="badge" style="background:#e0e7ff; color:#3730a3; margin-left:6px;"></span>
+            </div>
+            <div class="nav-tabs">
+                <a href="index.html" style="text-decoration:none;"><button class="tab-btn">📊 Журнал оценок</button></a>
+                <button class="tab-btn active">📚 Домашние задания</button>
+                <button class="btn-logout" onclick="signOutHw()">Выйти</button>
+            </div>
+        </div>
+
+        <!-- Фильтр группы для Учителя / Директора -->
+        <div id="hw-staff-bar" class="card bar-inline hidden">
+            <label><strong>Класс / Группа:</strong></label>
+            <select id="hw-class-select" onchange="onHwClassChange()" style="max-width: 300px; margin:0;"></select>
+        </div>
+
+        <!-- Форма добавления ДЗ (только для Учителя и Директора) -->
+        <div id="hw-add-card" class="card hidden">
+            <h3>Выдать новое домашнее задание</h3>
+            <div class="form-grid">
+                <div>
+                    <label>Предмет группы:</label>
+                    <select id="hw-subject-select"></select>
+                </div>
+                <div>
+                    <label>На какую дату задано:</label>
+                    <input type="date" id="hw-due-date">
+                </div>
+            </div>
+            <label>Текст задания:</label>
+            <input type="text" id="hw-task-text" placeholder="Например: § 14, решить задачи № 124–128">
+            <label>Ссылка на материалы / тест / видео (необязательно):</label>
+            <input type="url" id="hw-material-url" placeholder="https://...">
+            <button onclick="addHomework()" style="margin-top: 8px;">Опубликовать задание</button>
+        </div>
+
+        <!-- Фильтр по предметам -->
+        <div class="card bar-inline" style="justify-content: space-between; flex-wrap: wrap;">
+            <div style="display:flex; align-items:center; gap:10px;">
+                <label><strong>Предмет:</strong></label>
+                <select id="hw-filter-subject" onchange="renderHomeworkList()" style="width:200px; margin:0;">
+                    <option value="ALL">Все предметы</option>
+                </select>
+            </div>
+            <label style="display:flex; align-items:center; gap:6px; cursor:pointer; margin:0;">
+                <input type="checkbox" id="hw-hide-done" onchange="renderHomeworkList()" style="width:auto; margin:0;">
+                <span>Скрыть выполненные</span>
+            </label>
+        </div>
+
+        <!-- Список домашних заданий -->
+        <div id="hw-list-container">Загрузка заданий...</div>
+    </div>
+
+    <script src="homework.js?v=1"></script>
+</body>
+</html>
