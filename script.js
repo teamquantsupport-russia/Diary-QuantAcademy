@@ -11,7 +11,7 @@ let allGrades = new Array();
 let allHolidays = new Array();
 let modalContext = null;
 
-let SUBJECTS = new Array();
+let allSubjects = new Array();
 
 const WORK_TYPES_REF = new Array(
     new Array('Р/У', 'Работа на уроке'),
@@ -96,6 +96,33 @@ async function loadClassesList() {
             regSel.appendChild(opt);
         });
     }
+
+    const staffSel = document.getElementById('staff-class-select');
+    const genSel = document.getElementById('gen-class');
+    const subjSel = document.getElementById('subj-class-select');
+    const selects = new Array(staffSel, genSel, subjSel);
+
+    selects.forEach(sel => {
+        if (!sel) return;
+        const prev = sel.value;
+        sel.innerHTML = '';
+        allClasses.forEach(c => {
+            const opt = document.createElement('option');
+            opt.value = c.id;
+            opt.textContent = c.name;
+            sel.appendChild(opt);
+        });
+        if (prev) sel.value = prev;
+    });
+
+    if (genSel) {
+        genSel.onchange = updateGenSubjectsDropdown;
+    }
+
+    renderClassesAdmin();
+    renderSubjectsAdmin();
+    updateGenSubjectsDropdown();
+}
 
     const staffSel = document.getElementById('staff-class-select');
     const genSel = document.getElementById('gen-class');
@@ -359,6 +386,7 @@ function renderAll() {
 }
 
 function renderJournalTables() {
+    const classSubjects = allSubjects.filter(s => s.class_id === classId).map(s => s.name);
     const studentId = getSelectedStudentId();
     const classId = getActiveClassId();
     const container = document.getElementById('journal-tables-container');
@@ -456,6 +484,7 @@ function renderJournalTables() {
 }
 
 function renderSummaryTable() {
+    const classSubjects = allSubjects.filter(s => s.class_id === classId).map(s => s.name);
     const studentId = getSelectedStudentId();
     const classId = getActiveClassId();
     const tbl = document.getElementById('summary-table');
