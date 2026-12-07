@@ -5,7 +5,10 @@ let supabaseClient;
 let currentProfile = null;
 let allClasses = new Array();
 let allSubjects = new Array();
+let allUsers = new Array();
 let allHomeworks = new Array();
+let allSubmissions = new Array();
+let activeSubmitHwId = null;
 
 const sdkScript = document.createElement('script');
 sdkScript.src = 'https://' + 'cdn.jsdelivr.net' + '/npm/' + '@supabase/supabase-js@2';
@@ -40,6 +43,24 @@ function isStaff() {
     return currentProfile && (currentProfile.role === 'teacher' || currentProfile.role === 'director');
 }
 
+async function uploadImageToBucket(fileInputId, folderName) {
+    const input = document.getElementById(fileInputId);
+    if (!input || !input.files || !input.files.length) return null;
+
+    const file = input.files.item(0);
+    const ext = file.name.split('.').pop() || 'jpg';
+    const filePath = folderName + '/' + Date.now() + '_' + Math.random().toString(36).slice(2, 8) + '.' + ext;
+
+    const { error } = await supabaseClient.storage.from('hw-files').upload(filePath, file);
+    if (error) {
+        alert('Ошибка загрузки фото: ' + error.message);
+        return null;
+    }
+
+    const { data } = supabaseClient.storage.from('hw-files').getPublicUrl(filePath);
+    return data.publicUrl;
+}
+
 async function loadHwContext(user) {
     const { data: profile } = await supabaseClient.from('profiles').select('*').eq('id', user.id).single();
     if (!profile) {
@@ -65,6 +86,9 @@ async function loadHwContext(user) {
         document.getElementById('hw-staff-bar').classList.remove('hidden');
         document.getElementById('hw-add-card').classList.remove('hidden');
         classBadge.classList.add('hidden');
+
+        const { data: usersData } = await supabaseClient.from('profiles').select('*').order('full_name');
+        allUsers = usersData || new Array();
 
         const classSel = document.getElementById('hw-class-select');
         classSel.innerHTML = '';
@@ -135,13 +159,18 @@ function updateSubjectsDropdowns() {
 }
 
 async function refreshHomeworkData() {
-    const { data } = await supabaseClient
+    const { data: hwData } = await supabaseClient
         .from('homework')
         .select('*')
         .order('due_date', { ascending: true })
         .order('created_at', { ascending: false });
 
-    allHomeworks = data || new Array();
+    const { data: subData } = await supabaseClient
+        .from('homework_submissions')
+        .select('*');
+
+    allHomeworks = hwData || new Array();
+    allSubmissions = subData || new Array();
     renderHomeworkList();
 }
 
@@ -155,51 +184,60 @@ async function addHomework() {
     if (!classId || !subject) return alert('Выберите группу и предмет!');
     if (!dueDate || !taskText) return alert('Укажите дату сдачи и текст задания!');
 
+    const btn = document.getElementById('btn-publish-hw');
+    btn.disabled = true;
+    btn.textContent = 'Публикация...';
+
+    const imageUrl = await uploadImageToBucket('hw-image-file', 'tasks');
+
     const { error } = await supabaseClient.from('homework').insert(new Array({
         class_id: classId,
         subject: subject,
         due_date: dueDate,
         task_text: taskText,
         material_url: materialUrl || null,
+        image_url: imageUrl || null,
         created_by: currentProfile.id
     }));
+
+    btn.disabled = false;
+    btn.textContent = 'Опубликовать задание';
 
     if (error) return alert('Ошибка сохранения: ' + error.message);
 
     document.getElementById('hw-task-text').value = '';
     document.getElementById('hw-material-url').value = '';
+    document.getElementById('hw-image-file').value = '';
     await refreshHomeworkData();
 }
 
 async function deleteHomework(id) {
-    if (!confirm('Удалить это домашнее задание?')) return;
+    if (!confirm('Удалить это домашнее задание и все ответы по нему?')) return;
     await supabaseClient.from('homework').delete().eq('id', id);
     await refreshHomeworkData();
-}
-
-function getDoneSet() {
-    try {
-        const raw = localStorage.getItem('qa_hw_done_' + currentProfile.id);
-        return raw ? new Set(JSON.parse(raw)) : new Set();
-    } catch (e) {
-        return new Set();
-    }
-}
-
-function toggleHomeworkDone(id) {
-    const doneSet = getDoneSet();
-    if (doneSet.has(id)) {
-        doneSet.delete(id);
-    } else {
-        doneSet.add(id);
-    }
-    localStorage.setItem('qa_hw_done_' + currentProfile.id, JSON.stringify(Array.from(doneSet)));
-    renderHomeworkList();
 }
 
 function formatRuDate(dateStr) {
     const parts = dateStr.split('-');
     return parts.at(2) + '.' + parts.at(1) + '.' + parts.at(0);
+}
+
+function createImagePreview(url) {
+    const wrap = document.createElement('div');
+    wrap.style.marginTop = '8px';
+    const link = document.createElement('a');
+    link.href = url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+
+    const img = document.createElement('img');
+    img.src = url;
+    img.alt = 'Фото';
+    img.style.cssText = 'max-width: 260px; max-height: 180px; border-radius: 8px; border: 1px solid #d1d5db; object-fit: cover; cursor: zoom-in;';
+
+    link.appendChild(img);
+    wrap.appendChild(link);
+    return wrap;
 }
 
 function renderHomeworkList() {
@@ -209,14 +247,17 @@ function renderHomeworkList() {
     const classId = getActiveClassId();
     const filterSubj = document.getElementById('hw-filter-subject').value;
     const hideDone = document.getElementById('hw-hide-done').checked;
-    const doneSet = getDoneSet();
 
     let items = allHomeworks.filter(h => h.class_id === classId);
     if (filterSubj !== 'ALL') {
         items = items.filter(h => h.subject === filterSubj);
     }
-    if (hideDone) {
-        items = items.filter(h => !doneSet.has(h.id));
+
+    if (hideDone && !isStaff()) {
+        items = items.filter(h => {
+            const sub = allSubmissions.find(s => s.homework_id === h.id && s.student_id === currentProfile.id);
+            return !sub || sub.status !== 'accepted';
+        });
     }
 
     if (!items.length) {
@@ -229,10 +270,12 @@ function renderHomeworkList() {
     }
 
     items.forEach(hw => {
-        const isDone = doneSet.has(hw.id);
+        const mySub = !isStaff() ? allSubmissions.find(s => s.homework_id === hw.id && s.student_id === currentProfile.id) : null;
+        const isAccepted = mySub && mySub.status === 'accepted';
+
         const card = document.createElement('div');
         card.className = 'card';
-        card.style.cssText = 'display:flex; justify-content:space-between; align-items:flex-start; gap:16px; border-left: 5px solid ' + (isDone ? '#10b981' : '#2563eb') + '; opacity:' + (isDone ? '0.7' : '1') + ';';
+        card.style.cssText = 'display:flex; justify-content:space-between; align-items:flex-start; gap:16px; border-left: 5px solid ' + (isAccepted ? '#10b981' : '#2563eb') + ';';
 
         const left = document.createElement('div');
         left.style.flex = '1';
@@ -254,7 +297,7 @@ function renderHomeworkList() {
         left.appendChild(topRow);
 
         const taskP = document.createElement('p');
-        taskP.style.cssText = 'font-size:16px; line-height:1.4; margin:6px 0; text-decoration:' + (isDone ? 'line-through' : 'none') + ';';
+        taskP.style.cssText = 'font-size:16px; line-height:1.4; margin:6px 0;';
         taskP.textContent = hw.task_text;
         left.appendChild(taskP);
 
@@ -268,32 +311,54 @@ function renderHomeworkList() {
             left.appendChild(link);
         }
 
+        if (hw.image_url) {
+            left.appendChild(createImagePreview(hw.image_url));
+        }
+
+        if (!isStaff() && mySub) {
+            const statusBox = document.createElement('div');
+            statusBox.style.cssText = 'margin-top:10px; padding:8px 12px; border-radius:6px; font-size:13px; background:#f9fafb; border:1px solid #e5e7eb;';
+            const statusText = mySub.status === 'accepted' ? 'Принято преподавателем' : (mySub.status === 'rejected' ? 'На доработку' : 'Отправлено на проверку');
+            const statusColor = mySub.status === 'accepted' ? '#059669' : (mySub.status === 'rejected' ? '#dc2626' : '#d97706');
+
+            const stTitle = document.createElement('div');
+            stTitle.style.cssText = 'font-weight:700; color:' + statusColor + ';';
+            stTitle.textContent = 'Статус: ' + statusText;
+            statusBox.appendChild(stTitle);
+
+            if (mySub.teacher_comment) {
+                const cmt = document.createElement('div');
+                cmt.style.marginTop = '4px';
+                cmt.textContent = 'Комментарий учителя: ' + mySub.teacher_comment;
+                statusBox.appendChild(cmt);
+            }
+            left.appendChild(statusBox);
+        }
+
         card.appendChild(left);
 
         const right = document.createElement('div');
-        right.style.cssText = 'display:flex; flex-direction:column; align-items:flex-end; gap:8px;';
-
-        const doneLabel = document.createElement('label');
-        doneLabel.style.cssText = 'display:flex; align-items:center; gap:6px; cursor:pointer; font-size:14px; font-weight:600; color:' + (isDone ? '#059669' : '#374151') + '; margin:0;';
-
-        const cb = document.createElement('input');
-        cb.type = 'checkbox';
-        cb.checked = isDone;
-        cb.style.cssText = 'width:18px; height:18px; margin:0; cursor:pointer;';
-        cb.onchange = () => toggleHomeworkDone(hw.id);
-        doneLabel.appendChild(cb);
-
-        const cbText = document.createElement('span');
-        cbText.textContent = isDone ? 'Выполнено' : 'Отметить';
-        doneLabel.appendChild(cbText);
-        right.appendChild(doneLabel);
+        right.style.cssText = 'display:flex; flex-direction:column; align-items:flex-end; gap:8px; min-width:150px;';
 
         if (isStaff()) {
+            const subsCount = allSubmissions.filter(s => s.homework_id === hw.id).length;
+            const revBtn = document.createElement('button');
+            revBtn.textContent = 'Сданные работы (' + subsCount + ')';
+            revBtn.style.cssText = 'background:#10b981; padding:7px 12px; font-size:13px; width:100%;';
+            revBtn.onclick = () => openReviewModal(hw.id);
+            right.appendChild(revBtn);
+
             const delBtn = document.createElement('button');
             delBtn.textContent = 'Удалить';
-            delBtn.style.cssText = 'background:#ef4444; padding:5px 10px; font-size:12px;';
+            delBtn.style.cssText = 'background:#ef4444; padding:5px 10px; font-size:12px; width:100%;';
             delBtn.onclick = () => deleteHomework(hw.id);
             right.appendChild(delBtn);
+        } else {
+            const subBtn = document.createElement('button');
+            subBtn.textContent = mySub ? 'Изменить ответ' : 'Сдать работу';
+            subBtn.style.cssText = 'background:' + (isAccepted ? '#64748b' : '#2563eb') + '; padding:8px 14px; font-size:13px; width:100%;';
+            subBtn.onclick = () => openSubmitModal(hw.id);
+            right.appendChild(subBtn);
         }
 
         card.appendChild(right);
@@ -301,3 +366,166 @@ function renderHomeworkList() {
     });
 }
 
+function openSubmitModal(hwId) {
+    activeSubmitHwId = hwId;
+    const hw = allHomeworks.find(h => h.id === hwId);
+    const existing = allSubmissions.find(s => s.homework_id === hwId && s.student_id === currentProfile.id);
+
+    document.getElementById('submit-modal-title').textContent = 'Сдача ДЗ: ' + hw.subject + ' (' + formatRuDate(hw.due_date) + ')';
+    document.getElementById('sub-answer-text').value = existing && existing.answer_text ? existing.answer_text : '';
+    document.getElementById('sub-image-file').value = '';
+
+    const imgWrap = document.getElementById('sub-existing-img-wrap');
+    imgWrap.innerHTML = '';
+    if (existing && existing.image_url) {
+        const lbl = document.createElement('div');
+        lbl.style.cssText = 'font-size:12px; color:#6b7280; margin-top:4px;';
+        lbl.textContent = 'Текущее прикрепленное фото:';
+        imgWrap.appendChild(lbl);
+        imgWrap.appendChild(createImagePreview(existing.image_url));
+    }
+
+    document.getElementById('submit-modal').classList.remove('hidden');
+}
+
+function closeSubmitModal() {
+    document.getElementById('submit-modal').classList.add('hidden');
+}
+
+async function submitHomeworkAnswer() {
+    const answerText = document.getElementById('sub-answer-text').value.trim();
+    const existing = allSubmissions.find(s => s.homework_id === activeSubmitHwId && s.student_id === currentProfile.id);
+
+    const btn = document.getElementById('btn-send-sub');
+    btn.disabled = true;
+    btn.textContent = 'Отправка...';
+
+    const uploadedUrl = await uploadImageToBucket('sub-image-file', 'submissions');
+    const finalImageUrl = uploadedUrl || (existing ? existing.image_url : null);
+
+    if (!answerText && !finalImageUrl) {
+        btn.disabled = false;
+        btn.textContent = 'Отправить на проверку';
+        return alert('Напишите текст ответа или прикрепите фотографию!');
+    }
+
+    const { error } = await supabaseClient.from('homework_submissions').upsert(
+        new Array({
+            homework_id: activeSubmitHwId,
+            student_id: currentProfile.id,
+            answer_text: answerText || null,
+            image_url: finalImageUrl,
+            status: 'submitted',
+            updated_at: new Date().toISOString()
+        }),
+        { onConflict: 'homework_id,student_id' }
+    );
+
+    btn.disabled = false;
+    btn.textContent = 'Отправить на проверку';
+
+    if (error) return alert('Ошибка отправки: ' + error.message);
+
+    closeSubmitModal();
+    await refreshHomeworkData();
+}
+
+function openReviewModal(hwId) {
+    const hw = allHomeworks.find(h => h.id === hwId);
+    const classStudents = allUsers.filter(u => u.role === 'student' && u.class_id === hw.class_id);
+    const subs = allSubmissions.filter(s => s.homework_id === hwId);
+
+    document.getElementById('review-modal-title').textContent = 'Проверка: ' + hw.subject + ' (' + formatRuDate(hw.due_date) + ')';
+    const container = document.getElementById('review-list-container');
+    container.innerHTML = '';
+
+    if (!classStudents.length) {
+        container.textContent = 'В этой группе нет зарегистрированных студентов.';
+        document.getElementById('review-modal').classList.remove('hidden');
+        return;
+    }
+
+    classStudents.forEach(st => {
+        const sub = subs.find(s => s.student_id === st.id);
+        const box = document.createElement('div');
+        box.style.cssText = 'border:1px solid #e5e7eb; border-radius:8px; padding:14px; margin-bottom:12px; background:#f9fafb;';
+
+        const header = document.createElement('div');
+        header.style.cssText = 'display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;';
+        const nameSpan = document.createElement('strong');
+        nameSpan.textContent = st.full_name;
+        header.appendChild(nameSpan);
+
+        const stBadge = document.createElement('span');
+        stBadge.className = 'badge';
+        if (!sub) {
+            stBadge.style.cssText = 'background:#f3f4f6; color:#6b7280;';
+            stBadge.textContent = 'Не сдано';
+        } else if (sub.status === 'accepted') {
+            stBadge.style.cssText = 'background:#d1fae5; color:#065f46;';
+            stBadge.textContent = 'Принято';
+        } else if (sub.status === 'rejected') {
+            stBadge.style.cssText = 'background:#fee2e2; color:#991b1b;';
+            stBadge.textContent = 'На доработку';
+        } else {
+            stBadge.style.cssText = 'background:#fef3c7; color:#92400e;';
+            stBadge.textContent = 'Ожидает проверки';
+        }
+        header.appendChild(stBadge);
+        box.appendChild(header);
+
+        if (sub) {
+            if (sub.answer_text) {
+                const ansP = document.createElement('p');
+                ansP.style.cssText = 'background:#fff; padding:8px 10px; border-radius:6px; border:1px solid #e5e7eb; font-size:14px; white-space:pre-wrap;';
+                ansP.textContent = sub.answer_text;
+                box.appendChild(ansP);
+            }
+            if (sub.image_url) {
+                box.appendChild(createImagePreview(sub.image_url));
+            }
+
+            const ctrlRow = document.createElement('div');
+            ctrlRow.style.cssText = 'display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; align-items:center;';
+
+            const cmtInput = document.createElement('input');
+            cmtInput.type = 'text';
+            cmtInput.placeholder = 'Комментарий ученику...';
+            cmtInput.value = sub.teacher_comment || '';
+            cmtInput.style.cssText = 'flex:1; min-width:180px; margin:0;';
+            ctrlRow.appendChild(cmtInput);
+
+            const accBtn = document.createElement('button');
+            accBtn.textContent = 'Принять';
+            accBtn.style.cssText = 'background:#10b981; padding:8px 12px; font-size:13px;';
+            accBtn.onclick = () => gradeSubmission(sub.id, 'accepted', cmtInput.value, hwId);
+            ctrlRow.appendChild(accBtn);
+
+            const rejBtn = document.createElement('button');
+            rejBtn.textContent = 'На доработку';
+            rejBtn.style.cssText = 'background:#ef4444; padding:8px 12px; font-size:13px;';
+            rejBtn.onclick = () => gradeSubmission(sub.id, 'rejected', cmtInput.value, hwId);
+            ctrlRow.appendChild(rejBtn);
+
+            box.appendChild(ctrlRow);
+        }
+
+        container.appendChild(box);
+    });
+
+    document.getElementById('review-modal').classList.remove('hidden');
+}
+
+function closeReviewModal() {
+    document.getElementById('review-modal').classList.add('hidden');
+}
+
+async function gradeSubmission(subId, newStatus, commentText, hwId) {
+    await supabaseClient
+        .from('homework_submissions')
+        .update({ status: newStatus, teacher_comment: commentText.trim() || null })
+        .eq('id', subId);
+
+    await refreshHomeworkData();
+    openReviewModal(hwId);
+}
