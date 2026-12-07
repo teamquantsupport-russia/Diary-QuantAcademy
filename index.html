@@ -4,13 +4,16 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Электронный журнал и дневник — QuantAcademy</title>
-    <link rel="stylesheet" href="style.css?v=4">
+    <link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 
     <div id="auth-section" class="auth-card">
         <h2>Вход в систему</h2>
         <input type="text" id="full-name" placeholder="ФИО (только при регистрации)">
+        <select id="reg-class-select">
+            <option value="">Выберите класс / группу...</option>
+        </select>
         <input type="email" id="email" placeholder="Email">
         <input type="password" id="password" placeholder="Пароль (минимум 6 символов)">
         <button onclick="signIn()">Войти</button>
@@ -23,6 +26,7 @@
             <div>
                 <h2 id="user-title">Загрузка...</h2>
                 <span id="user-role-badge" class="badge"></span>
+                <span id="user-class-badge" class="badge" style="background:#e0e7ff; color:#3730a3; margin-left:6px;"></span>
             </div>
             <div class="nav-tabs">
                 <button class="tab-btn active" onclick="switchTab('journal')">Журнал (1–4 четв.)</button>
@@ -33,9 +37,16 @@
             </div>
         </div>
 
+        <!-- Выбор класса и ученика для Учителя / Директора -->
         <div id="staff-student-bar" class="card bar-inline hidden">
-            <label><strong>Выбранный ученик:</strong></label>
-            <select id="student-select" onchange="renderAll()"></select>
+            <div style="flex:1; min-width:200px;">
+                <label><strong>Класс / Группа:</strong></label>
+                <select id="staff-class-select" onchange="onStaffClassChange()"></select>
+            </div>
+            <div style="flex:2; min-width:250px;">
+                <label><strong>Ученик:</strong></label>
+                <select id="student-select" onchange="renderAll()"></select>
+            </div>
         </div>
 
         <div id="tab-journal">
@@ -74,9 +85,24 @@
         </div>
 
         <div id="tab-admin" class="hidden">
+            <!-- Управление классами / группами -->
+            <div class="card">
+                <h3>Классы и учебные группы</h3>
+                <div class="row-2" style="grid-template-columns: 3fr 1fr; align-items: center;">
+                    <input type="text" id="new-class-name" placeholder="Название группы (например: 10А или ИС-21)" style="margin:0;">
+                    <button onclick="addClass()">Добавить группу</button>
+                </div>
+                <div id="classes-list" style="margin-top: 12px;"></div>
+            </div>
+
+            <!-- Генератор колонок журнала -->
             <div class="card">
                 <h3>Создать сетку журнала по дням недели (с учетом каникул)</h3>
                 <div class="form-grid">
+                    <div>
+                        <label>Класс / Группа:</label>
+                        <select id="gen-class"></select>
+                    </div>
                     <div>
                         <label>Предмет:</label>
                         <select id="gen-subject">
@@ -117,6 +143,7 @@
                 <button onclick="generateJournalSlots()" style="margin-top: 12px;">Сгенерировать даты уроков</button>
             </div>
 
+            <!-- Управление каникулами -->
             <div class="card">
                 <h3>Периоды каникул (исключаются при генерации)</h3>
                 <div class="form-grid-3">
@@ -128,8 +155,9 @@
                 <div id="holidays-list" style="margin-top: 12px;"></div>
             </div>
 
+            <!-- Управление ролями и группами учеников (Директор) -->
             <div id="director-roles-card" class="card hidden">
-                <h3>Панель Директора: Управление ролями</h3>
+                <h3>Панель Директора: Роли и распределение по группам</h3>
                 <div id="users-roles-list"></div>
             </div>
         </div>
@@ -182,6 +210,8 @@
                 <option value="ipr">ИПР — Итоговая проверочная (оранжевый)</option>
             </select>
 
+            <button class="btn-logout" style="width:100%; margin-top:10px;" onclick="deleteCurrentSlot()">Удалить эту дату (весь столбец)</button>
+
             <div class="row-2" style="margin-top: 14px;">
                 <button onclick="saveCellModal()">Сохранить</button>
                 <button class="btn-secondary" onclick="closeModal()">Отмена</button>
@@ -189,6 +219,6 @@
         </div>
     </div>
 
-    <script src="script.js?v=3"></script>
+    <script src="script.js?v=6"></script>
 </body>
 </html>
