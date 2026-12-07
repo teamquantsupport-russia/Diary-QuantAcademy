@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Новости и объявления — QuantAcademy</title>
+    <link rel="stylesheet" href="style.css?v=12">
+</head>
+<body>
+
+    <div id="loading-box" class="auth-card" style="text-align:center;">
+        <h3>Проверка авторизации...</h3>
+    </div>
+
+    <div id="news-app" class="hidden" style="max-width: 900px; margin: 0 auto;">
+        <div class="top-bar">
+            <div>
+                <h2 id="news-user-title">Загрузка...</h2>
+                <span id="news-role-badge" class="badge"></span>
+            </div>
+            <div class="nav-tabs">
+                <a href="index.html" style="text-decoration:none;"><button class="tab-btn">Журнал</button></a>
+                <a href="homework.html" style="text-decoration:none;"><button class="tab-btn">ДЗ</button></a>
+                <a href="schedule.html" style="text-decoration:none;"><button class="tab-btn">Расписание</button></a>
+                <button class="tab-btn active">Новости</button>
+                <div class="notif-wrapper">
+                    <button class="tab-btn" onclick="toggleNotifDropdown()" title="Уведомления">🔔<span id="notif-count" class="notif-badge hidden">0</span></button>
+                    <div id="notif-dropdown" class="notif-dropdown hidden">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; padding-bottom:6px; border-bottom:1px solid #e5e7eb;">
+                            <strong>Уведомления</strong>
+                            <button onclick="markAllNotifsRead()" style="padding:3px 8px; font-size:11px; background:#64748b;">Прочитать все</button>
+                        </div>
+                        <button id="btn-push-perm" onclick="requestBrowserPushPermission()" style="width:100%; margin-bottom:8px; padding:6px; font-size:12px; background:#059669;">Включить пуш-уведомления в браузере</button>
+                        <div id="notif-list">Нет уведомлений</div>
+                    </div>
+                </div>
+                <button class="tab-btn" onclick="toggleTheme()" id="theme-toggle-btn" title="Сменить тему">🌙</button>
+                <button class="btn-logout" onclick="signOutNews()">Выйти</button>
+            </div>
+        </div>
+
+        <!-- Форма публикации новости (только Учитель / Директор) -->
+        <div id="news-add-card" class="card hidden">
+            <h3>Опубликовать новость или объявление</h3>
+            <div class="form-grid">
+                <div>
+                    <label>Заголовок:</label>
+                    <input type="text" id="news-title-input" placeholder="Например: Изменение расписания на пятницу">
+                </div>
+                <div>
+                    <label>Для кого новость:</label>
+                    <select id="news-target-class">
+                        <option value="ALL">Для всей академии (все группы)</option>
+                    </select>
+                </div>
+            </div>
+            <label>Текст новости:</label>
+            <textarea id="news-body-input" rows="4" style="width:100%; padding:10px; border:1px solid #d1d5db; border-radius:6px; font-family:inherit; font-size:14px; margin:6px 0 10px;" placeholder="Напишите текст объявления..."></textarea>
+            <label>Прикрепить картинку / афишу (необязательно):</label>
+            <input type="file" id="news-image-file" accept="image/*" style="padding:6px;">
+            <button id="btn-publish-news" onclick="publishNews()" style="margin-top: 8px;">Опубликовать новость</button>
+        </div>
+
+        <!-- Лента новостей -->
+        <div id="news-list-container">Загрузка новостей...</div>
+    </div>
+
+    <script src="news.js?v=1"></script>
+</body>
+</html>
