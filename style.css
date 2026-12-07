@@ -8,7 +8,7 @@ body { font-family: Calibri, -apple-system, BlinkMacSystemFont, "Segoe UI", sans
 .nav-tabs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 
 input, select { width: 100%; padding: 9px 11px; margin: 6px 0 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px; }
-button { padding: 10px 16px; border: none; border-radius: 6px; background: #2563eb; color: #fff; font-weight: 600; cursor: pointer; font-size: 14px; }
+button { width: auto; padding: 10px 16px; border: none; border-radius: 6px; background: #2563eb; color: #fff; font-weight: 600; cursor: pointer; font-size: 14px; }
 button:hover { background: #1d4ed8; }
 .btn-secondary { background: #64748b; width: 100%; margin-top: 6px; }
 .btn-logout { background: #ef4444; }
@@ -25,7 +25,7 @@ button:hover { background: #1d4ed8; }
 
 .subject-block { background: #fff; padding: 16px; border-radius: 10px; margin-bottom: 18px; box-shadow: 0 2px 6px rgba(0,0,0,0.05); }
 .table-scroll { overflow-x: auto; }
-.excel-table { border-collapse: collapse; width: 100%; min-width: 700px; text-align: center; font-size: 14px; }
+.excel-table { border-collapse: collapse; width: 100%; min-width: 700px; text-align: center; font-size: 14px; background: #fff; }
 .excel-table th, .excel-table td { border: 1px solid #374151; padding: 6px 8px; min-width: 54px; height: 30px; }
 .excel-table .label-col { background: #f9fafb; font-weight: 700; width: 85px; min-width: 85px; }
 .excel-table .date-row td { background: #fef08a; font-weight: 700; }
