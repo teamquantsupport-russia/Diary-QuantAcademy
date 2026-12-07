@@ -68,6 +68,11 @@ sdkScript.onload = () => {
 document.head.appendChild(sdkScript);
 
 async function initApp() {
+    if (localStorage.getItem('qa_dark_theme') === '1') {
+        document.body.classList.add('dark-theme');
+        const tBtn = document.getElementById('theme-toggle-btn');
+        if (tBtn) tBtn.textContent = '☀️';
+    }
     fillCodesReference();
     await loadClassesList();
     await loadSubjectsList();
@@ -369,6 +374,22 @@ function renderAll() {
     renderSummaryTable();
 }
 
+function syncJournalSubjectFilter(classSubjects) {
+    const sel = document.getElementById('j-filter-subject');
+    if (!sel) return;
+    const prev = sel.value;
+    sel.innerHTML = '<option value="ALL">Все предметы</option>';
+    classSubjects.forEach(subj => {
+        const opt = document.createElement('option');
+        opt.value = subj;
+        opt.textContent = subj;
+        sel.appendChild(opt);
+    });
+    if (prev === 'ALL' || classSubjects.includes(prev)) {
+        sel.value = prev;
+    }
+}
+
 function renderJournalTables() {
     const studentId = getSelectedStudentId();
     const classId = getActiveClassId();
@@ -380,14 +401,21 @@ function renderJournalTables() {
         return;
     }
 
-    const classSubjects = allSubjects.filter(s => s.class_id === classId).map(s => s.name);
+    const allClassSubjects = allSubjects.filter(s => s.class_id === classId).map(s => s.name);
+    syncJournalSubjectFilter(allClassSubjects);
 
-    if (!classSubjects.length) {
+    if (!allClassSubjects.length) {
         container.innerHTML = '<div class="card">Для этой группы пока не добавлены предметы.</div>';
         return;
     }
 
-    classSubjects.forEach(subj => {
+    const filterSubj = document.getElementById('j-filter-subject')?.value || 'ALL';
+    const filterType = document.getElementById('j-filter-type')?.value || 'ALL';
+    const filterDate = (document.getElementById('j-filter-date')?.value || '').trim().toLowerCase();
+
+    const subjectsToRender = filterSubj === 'ALL' ? allClassSubjects : allClassSubjects.filter(s => s === filterSubj);
+
+    subjectsToRender.forEach(subj => {
         const block = document.createElement('div');
         block.className = 'subject-block';
 
@@ -397,12 +425,25 @@ function renderJournalTables() {
         const tbl = document.createElement('table');
         tbl.className = 'excel-table';
 
-        const slots = allSlots.filter(s => s.class_id === classId && s.quarter === currentQuarter && s.subject === subj);
+        let slots = allSlots.filter(s => s.class_id === classId && s.quarter === currentQuarter && s.subject === subj);
+
+        if (filterType !== 'ALL') {
+            slots = slots.filter(s => {
+                if (filterType === 'ОТР') return s.type_1 === 'ОТР' || s.type_1 === 'ОТП' || s.type_2 === 'ОТР' || s.type_2 === 'ОТП';
+                if (filterType === 'ТР') return s.type_1 === 'ТР' || s.type_1 === 'ТП' || s.type_2 === 'ТР' || s.type_2 === 'ТП';
+                if (filterType === 'С/Р') return s.type_1 === 'С/Р' || s.type_1 === 'К/Р' || s.type_2 === 'С/Р' || s.type_2 === 'К/Р';
+                return s.type_1 === filterType || s.type_2 === filterType;
+            });
+        }
+
+        if (filterDate) {
+            slots = slots.filter(s => formatShortDate(s.lesson_date).includes(filterDate));
+        }
 
         if (!slots.length) {
             const tr = document.createElement('tr');
             tr.appendChild(makeCell(subj, 'label-col'));
-            const emptyTd = makeCell('Нет созданных дат для ' + currentQuarter + ' четверти в этой группе. Используйте «Генератор журнала».');
+            const emptyTd = makeCell('Нет уроков по выбранным фильтрам в ' + currentQuarter + ' четверти.');
             emptyTd.style.color = '#6b7280';
             tr.appendChild(emptyTd);
             tr.appendChild(makeCell(currentQuarter + ' ЧЕТВ', 'itog-col'));
@@ -1026,5 +1067,151 @@ async function deleteSubject(id, name) {
     await loadSubjectsList();
     renderAll();
 }
+
+// === ПЕРЕКЛЮЧЕНИЕ ТЁМНОЙ ТЕМЫ ===
+function toggleTheme() {
+    const isDark = document.body.classList.toggle('dark-theme');
+    localStorage.setItem('qa_dark_theme', isDark ? '1' : '0');
+    const btn = document.getElementById('theme-toggle-btn');
+    if (btn) btn.textContent = isDark ? '☀️' : '🌙';
+}
+
+// === МАССОВОЕ ВЫСТАВЛЕНИЕ ОЦЕНОК ВСЕМУ КЛАССУ ===
+let bulkSlotId = null;
+
+function openBulkModalFromCell() {
+    if (!modalContext) return;
+    bulkSlotId = modalContext.slotId;
+    closeModal();
+
+    const slot = allSlots.find(s => s.id === bulkSlotId);
+    const classStudents = allUsers.filter(u => u.role === 'student' && u.class_id === slot.class_id);
+
+    document.getElementById('bulk-modal-title').textContent = slot.subject + ' • ' + formatShortDate(slot.lesson_date) + ' — Оценки классу';
+    const list = document.getElementById('bulk-students-list');
+    list.innerHTML = '';
+
+    if (!classStudents.length) {
+        list.textContent = 'В этой группе нет учеников.';
+        document.getElementById('bulk-modal').classList.remove('hidden');
+        return;
+    }
+
+    classStudents.forEach(st => {
+        const g1 = allGrades.find(g => g.student_id === st.id && g.slot_id === bulkSlotId && g.lesson_num === 1);
+        const g2 = allGrades.find(g => g.student_id === st.id && g.slot_id === bulkSlotId && g.lesson_num === 2);
+
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex; justify-content:space-between; align-items:center; gap:10px; padding:8px 0; border-bottom:1px solid #e5e7eb;';
+        row.setAttribute('data-student-id', st.id);
+
+        const nameSpan = document.createElement('span');
+        nameSpan.style.cssText = 'flex:1; font-weight:600; font-size:14px;';
+        nameSpan.textContent = st.full_name;
+        row.appendChild(nameSpan);
+
+        const inp1 = document.createElement('input');
+        inp1.type = 'text';
+        inp1.placeholder = '1 ур.';
+        inp1.value = g1 ? g1.grade_val : '';
+        inp1.className = 'bulk-g1';
+        inp1.style.cssText = 'width:70px; margin:0; text-align:center; font-weight:700;';
+        row.appendChild(inp1);
+
+        const inp2 = document.createElement('input');
+        inp2.type = 'text';
+        inp2.placeholder = '2 ур.';
+        inp2.value = g2 ? g2.grade_val : '';
+        inp2.className = 'bulk-g2';
+        inp2.style.cssText = 'width:70px; margin:0; text-align:center; font-weight:700;';
+        row.appendChild(inp2);
+
+        list.appendChild(row);
+    });
+
+    document.getElementById('bulk-modal').classList.remove('hidden');
+}
+
+function closeBulkModal() {
+    document.getElementById('bulk-modal').classList.add('hidden');
+}
+
+async function saveBulkGrades() {
+    if (!bulkSlotId) return;
+    const btn = document.getElementById('btn-save-bulk');
+    btn.disabled = true;
+    btn.textContent = 'Сохранение...';
+
+    const rows = document.querySelectorAll('#bulk-students-list > div[data-student-id]');
+    const toUpsert = new Array();
+
+    for (const row of rows) {
+        const stId = row.getAttribute('data-student-id');
+        const v1 = row.querySelector('.bulk-g1').value.trim();
+        const v2 = row.querySelector('.bulk-g2').value.trim();
+
+        if (v1) {
+            toUpsert.push({ student_id: stId, slot_id: bulkSlotId, lesson_num: 1, grade_val: v1 });
+        } else {
+            await supabaseClient.from('grades').delete().match({ student_id: stId, slot_id: bulkSlotId, lesson_num: 1 });
+        }
+
+        if (v2) {
+            toUpsert.push({ student_id: stId, slot_id: bulkSlotId, lesson_num: 2, grade_val: v2 });
+        } else {
+            await supabaseClient.from('grades').delete().match({ student_id: stId, slot_id: bulkSlotId, lesson_num: 2 });
+        }
+    }
+
+    if (toUpsert.length) {
+        await supabaseClient.from('grades').upsert(toUpsert, { onConflict: 'student_id,slot_id,lesson_num' });
+    }
+
+    btn.disabled = false;
+    btn.textContent = 'Сохранить всем';
+    closeBulkModal();
+    await refreshJournalData();
+}
+
+// === ЭКСПОРТ СВОДНОЙ ВЕДОМОСТИ В EXCEL (CSV) ===
+function exportSummaryToExcel() {
+    const tbl1 = document.getElementById('summary-table-part1');
+    const tbl2 = document.getElementById('summary-table-part2');
+    if (!tbl1 || !tbl2) return;
+
+    const studentName = isStaff()
+        ? document.getElementById('student-select').selectedOptions.item(0)?.textContent || 'Ученик'
+        : currentProfile.full_name;
+
+    const lines = new Array();
+    lines.push('Сводная ведомость успеваемости;' + studentName);
+    lines.push('');
+    lines.push('ЧАСТЬ I (1-2 четверти)');
+
+    const extractTableRows = (tbl) => {
+        Array.from(tbl.querySelectorAll('tr')).forEach(tr => {
+            const cells = Array.from(tr.querySelectorAll('td')).map(td => '"' + td.textContent.replaceAll('"', '""') + '"');
+            lines.push(cells.join(';'));
+        });
+    };
+
+    extractTableRows(tbl1);
+    lines.push('');
+    lines.push('ЧАСТЬ II (3-4 четверти и Итоги года)');
+    extractTableRows(tbl2);
+
+    const csvContent = '\uFEFF' + lines.join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'Ведомость_' + studentName.split(' ').at(0) + '.csv';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+}
+
 
 
