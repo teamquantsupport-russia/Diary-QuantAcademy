@@ -1,11 +1,61 @@
 const SUPABASE_URL = 'https://' + 'snawexvsgtzdkugjxuwd' + '.supabase.co';
-// ВСТАВЬТЕ ВАШ КЛЮЧ НИЖЕ:
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNuYXdleHZzZ3R6ZGt1Z2p4dXdkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY2NDA1MzMsImV4cCI6MjExMjIxNjUzM30.G9rMq6HI9LghVHoNfMO3IRGADQ0ZAGtGGONZBxcIaGw';
 
 let supabaseClient;
 let currentProfile = null;
+let currentQuarter = 1;
+let allSlots = new Array();
+let allGrades = new Array();
+let allHolidays = new Array();
+let modalContext = null;
 
-// Загрузка SDK
+const SUBJECTS = new Array('МАТ', 'АНГЛ', 'МУЗ', 'ТВЗ');
+
+const WORK_TYPES_REF = new Array(
+    new Array('Р/У', 'Работа на уроке'),
+    new Array('Д/З', 'Домашнее задание'),
+    new Array('ОТР / ОТП', 'Образец тестовой работы'),
+    new Array('ТР / ТП', 'Тестовая работа'),
+    new Array('ОИПР', 'Образец итоговой проверочной работы'),
+    new Array('ИПР', 'Итоговая проверочная работа'),
+    new Array('С/Р / К/Р', 'Самостоятельная / Контрольная работа'),
+    new Array('АЗ / АЗ*', 'Академическая задолженность'),
+    new Array('УП / Н / Б', 'Уважительная / Неуважительная причина / Болезнь'),
+    new Array('НУ / НУ*', 'Нет урока')
+);
+
+const REASONS_LIST = new Array(
+    new Array('', 'Без кода причины'),
+    new Array('01.1.1', 'Отсутствие (УП)'),
+    new Array('01.1.2', 'Отсутствие (Н)'),
+    new Array('01.1.4', 'Отсутствие (Б / Нет урока)'),
+    new Array('01.1.5', 'Отсутствие (Указывается учителем)'),
+    new Array('01.1.АЗ', 'Отсутствие (УП) — АЗ'),
+    new Array('01.2.АЗ', 'Отсутствие (Н) — АЗ'),
+    new Array('01.3.АЗ', 'Отсутствие (Б) — АЗ'),
+    new Array('01.4.АЗ', 'Невыполненное задание'),
+    new Array('01.5.АЗ', 'Дополнительное задание учителя невыполнено'),
+    new Array('01.1.УП', 'Выступление'),
+    new Array('01.2.УП', 'Соревнования'),
+    new Array('01.3.УП', 'Причина родителем не указана'),
+    new Array('01.4.УП', 'Болезнь'),
+    new Array('01.5.УП', 'Указывается учителем'),
+    new Array('01.1.Н', 'Прогул'),
+    new Array('01.2.Н', 'Опоздание на 10 минут и более'),
+    new Array('01.3.Н', 'Неадекватное поведение ученика (вызов к деканату)'),
+    new Array('01.4.Н', 'Неадекватное поведение ученика (вызов к ректорату)'),
+    new Array('01.5.Н', 'Неадекватное поведение ученика (вызов к ректору лично)'),
+    new Array('01.1.Б', 'Болезнь (не указана, вносится при принесении справки)'),
+    new Array('01.2.Б', 'Болезнь легкого формата (ОРВИ, ОРЗ и т.д.)'),
+    new Array('01.3.Б', 'Болезнь среднего формата (Острые кишечные инфекции и т.п.)'),
+    new Array('01.4.Б', 'Болезнь тяжёлого формата (Тяжелая пневмония, острый вид COVID-19)'),
+    new Array('01.1.НУ', 'Нет урока (причина не указана)'),
+    new Array('01.2.НУ', 'Отпуск преподавателя'),
+    new Array('01.3.НУ', 'Уважительная причина (преподаватель у ректората и т.п.)'),
+    new Array('01.4.НУ', 'Неуважительная причина (прогул и т.п.)'),
+    new Array('01.5.НУ', 'Другое (указывается преподавателем или ректоратом)')
+);
+
 const sdkScript = document.createElement('script');
 sdkScript.src = 'https://' + 'cdn.jsdelivr.net' + '/npm/' + '@supabase/supabase-js@2';
 sdkScript.onload = () => {
@@ -15,215 +65,505 @@ sdkScript.onload = () => {
 document.head.appendChild(sdkScript);
 
 function initApp() {
-    // Ставим сегодняшнюю дату по умолчанию
-    document.getElementById('lesson-date').valueAsDate = new Date();
-
+    fillCodesReference();
     supabaseClient.auth.onAuthStateChange(async (event, session) => {
-        const authSection = document.getElementById('auth-section');
-        const appSection = document.getElementById('app-section');
-
         if (session) {
-            authSection.classList.add('hidden');
-            appSection.classList.remove('hidden');
-            await loadUserProfile(session.user);
+            document.getElementById('auth-section').classList.add('hidden');
+            document.getElementById('app-section').classList.remove('hidden');
+            await loadProfileAndData(session.user);
         } else {
-            authSection.classList.remove('hidden');
-            appSection.classList.add('hidden');
-            currentProfile = null;
+            document.getElementById('auth-section').classList.remove('hidden');
+            document.getElementById('app-section').classList.add('hidden');
         }
     });
 }
 
-// Регистрация с созданием профиля
 async function signUp() {
     const fullName = document.getElementById('full-name').value.trim();
-    const role = 'student';
     const email = document.getElementById('email').value.trim();
     const password = document.getElementById('password').value;
     const msg = document.getElementById('auth-msg');
-
-    if (!fullName) {
-        msg.innerText = 'Введите ваше ФИО для регистрации!';
-        return;
-    }
+    if (!fullName) return msg.innerText = 'Введите ФИО!';
 
     const { data, error } = await supabaseClient.auth.signUp({ email, password });
-    if (error) {
-        msg.innerText = 'Ошибка: ' + error.message;
-        return;
-    }
+    if (error) return msg.innerText = 'Ошибка: ' + error.message;
 
     if (data.user) {
-        await supabaseClient.from('profiles').insert([
-            { id: data.user.id, email: email, full_name: fullName, role: role }
-        ]);
-        msg.innerText = 'Аккаунт создан! Нажмите «Войти».';
+        await supabaseClient.from('profiles').upsert(
+            new Array({ id: data.user.id, email: email, full_name: fullName, role: 'student' })
+        );
+        msg.style.color = '#059669';
+        msg.innerText = 'Регистрация успешна! Нажмите «Войти».';
     }
 }
 
-// Вход
 async function signIn() {
     const email = document.getElementById('email').value.trim();
     const password = document.getElementById('password').value;
-    const msg = document.getElementById('auth-msg');
-
     const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
-    if (error) msg.innerText = 'Ошибка: ' + error.message;
+    if (error) document.getElementById('auth-msg').innerText = 'Ошибка: ' + error.message;
 }
 
 async function signOut() {
     await supabaseClient.auth.signOut();
 }
 
-// Загрузка профиля и настройка интерфейса под роль
-async function loadUserProfile(user) {
-    let { data: profile } = await supabaseClient
-        .from('profiles')
-        .select('*')
-        .eq('id', user.id)
-        .single();
+function isStaff() {
+    return currentProfile && (currentProfile.role === 'teacher' || currentProfile.role === 'director');
+}
 
-    // Если аккаунт был создан до обновления базы — создаем профиль студента
+async function loadProfileAndData(user) {
+    let { data: profile } = await supabaseClient.from('profiles').select('*').eq('id', user.id).single();
     if (!profile) {
-        const { data: newProfile } = await supabaseClient
+        const role = user.email === 'team.quant.support@gmail.com' ? 'director' : 'student';
+        const { data: created } = await supabaseClient
             .from('profiles')
-            .insert([{ id: user.id, email: user.email, full_name: user.email, role: 'student' }])
+            .insert(new Array({ id: user.id, email: user.email, full_name: user.email, role: role }))
             .select()
             .single();
-        profile = newProfile;
+        profile = created;
     }
-
     currentProfile = profile;
     document.getElementById('user-title').innerText = profile.full_name;
 
     const badge = document.getElementById('user-role-badge');
-    const teacherPanel = document.getElementById('teacher-panel');
-    const studentStats = document.getElementById('student-stats');
+    badge.className = 'badge ' + profile.role;
+    badge.innerText = profile.role === 'director' ? 'Директор' : (profile.role === 'teacher' ? 'Учитель' : 'Студент');
 
-    if (profile.role === 'teacher') {
-        badge.innerText = 'Учитель';
-        badge.classList.add('teacher');
-        teacherPanel.classList.remove('hidden');
-        studentStats.classList.add('hidden');
-        document.getElementById('list-title').innerText = 'Журнал выставленных оценок';
-        await loadStudentsList();
+    if (isStaff()) {
+        document.getElementById('staff-student-bar').classList.remove('hidden');
+        document.getElementById('tab-admin-btn').classList.remove('hidden');
+        await loadStudentsAndUsers();
     } else {
-        badge.innerText = 'Студент';
-        badge.classList.remove('teacher');
-        teacherPanel.classList.add('hidden');
-        studentStats.classList.remove('hidden');
-        document.getElementById('list-title').innerText = 'Мои оценки';
+        document.getElementById('staff-student-bar').classList.add('hidden');
+        document.getElementById('tab-admin-btn').classList.add('hidden');
     }
 
-    await loadGrades();
+    if (profile.role === 'director') {
+        document.getElementById('director-roles-card').classList.remove('hidden');
+    }
+
+    await refreshJournalData();
 }
 
-// Загрузка списка студентов для выпадающего меню учителя
-async function loadStudentsList() {
-    const { data: students } = await supabaseClient
-        .from('profiles')
-        .select('id, full_name, email')
-        .eq('role', 'student')
-        .order('full_name');
-
+async function loadStudentsAndUsers() {
+    const { data: users } = await supabaseClient.from('profiles').select('*').order('full_name');
+    const students = users.filter(u => u.role === 'student');
     const select = document.getElementById('student-select');
-    if (!students || !students.length) {
-        select.innerHTML = '<option value="">Нет зарегистрированных студентов</option>';
+    select.innerHTML = '';
+    students.forEach(s => {
+        const opt = document.createElement('option');
+        opt.value = s.id;
+        opt.textContent = s.full_name + ' (' + s.email + ')';
+        select.appendChild(opt);
+    });
+
+    if (currentProfile.role === 'director') {
+        const list = document.getElementById('users-roles-list');
+        list.innerHTML = '';
+        users.forEach(u => {
+            const row = document.createElement('div');
+            row.style.cssText = 'display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid #eee;';
+            row.innerHTML = '<span><strong>' + u.full_name + '</strong> (' + u.email + ')</span>';
+
+            const roleSel = document.createElement('select');
+            roleSel.style.cssText = 'width:160px; margin:0;';
+            const roles = new Array(
+                new Array('student', 'Студент'),
+                new Array('teacher', 'Учитель'),
+                new Array('director', 'Директор')
+            );
+            roles.forEach(pair => {
+                const o = document.createElement('option');
+                o.value = pair.at(0);
+                o.textContent = pair.at(1);
+                if (u.role === pair.at(0)) o.selected = true;
+                roleSel.appendChild(o);
+            });
+            roleSel.onchange = () => changeUserRole(u.id, roleSel.value);
+
+            row.appendChild(roleSel);
+            list.appendChild(row);
+        });
+    }
+}
+async function changeUserRole(userId, newRole) {
+    await supabaseClient.from('profiles').update({ role: newRole }).eq('id', userId);
+    alert('Роль обновлена!');
+    loadStudentsAndUsers();
+}
+
+async function refreshJournalData() {
+    const { data: slots } = await supabaseClient.from('journal_slots').select('*').order('lesson_date');
+    const { data: grades } = await supabaseClient.from('grades').select('*');
+    const { data: holidays } = await supabaseClient.from('holidays').select('*').order('start_date');
+
+    allSlots = slots || new Array();
+    allGrades = grades || new Array();
+    allHolidays = holidays || new Array();
+
+    renderHolidays();
+    renderAll();
+}
+
+function getSelectedStudentId() {
+    return isStaff() ? document.getElementById('student-select').value : currentProfile.id;
+}
+
+function selectQuarter(q) {
+    currentQuarter = q;
+    document.querySelectorAll('.q-btn').forEach((btn, idx) => btn.classList.toggle('active', idx + 1 === q));
+    renderJournalTables();
+}
+
+function switchTab(tabName) {
+    const tabs = new Array('journal', 'summary', 'codes', 'admin');
+    tabs.forEach(t => {
+        document.getElementById('tab-' + t).classList.toggle('hidden', t !== tabName);
+    });
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.getAttribute('onclick').includes(tabName));
+    });
+}
+
+function formatShortDate(dateStr) {
+    const parts = dateStr.split('-');
+    return parseInt(parts.at(2), 10) + '/' + parseInt(parts.at(1), 10);
+}
+
+function calcAvg(nums) {
+    if (!nums.length) return '—';
+    const avg = (nums.reduce((a, b) => a + b, 0) / nums.length).toFixed(2);
+    return nums.length < 3 ? avg + '*' : avg;
+}
+
+function makeCell(text, className, attrs) {
+    const td = document.createElement('td');
+    td.textContent = text;
+    if (className) td.className = className;
+    if (attrs) {
+        Object.entries(attrs).forEach(entry => td.setAttribute(entry.at(0), entry.at(1)));
+    }
+    return td;
+}
+
+function renderAll() {
+    renderJournalTables();
+    renderSummaryTable();
+}
+
+function renderJournalTables() {
+    const studentId = getSelectedStudentId();
+    const container = document.getElementById('journal-tables-container');
+    container.innerHTML = '';
+
+    if (!studentId) {
+        container.innerHTML = '<div class="card">Нет зарегистрированных студентов.</div>';
         return;
     }
 
-    select.innerHTML = students.map(s =>
-        `<option value="${s.id}">${s.full_name} (${s.email})</option>`
-    ).join('');
+    SUBJECTS.forEach(subj => {
+        const block = document.createElement('div');
+        block.className = 'subject-block';
+
+        const scroll = document.createElement('div');
+        scroll.className = 'table-scroll';
+
+        const tbl = document.createElement('table');
+        tbl.className = 'excel-table';
+
+        const slots = allSlots.filter(s => s.quarter === currentQuarter && s.subject === subj);
+
+        if (!slots.length) {
+            const tr = document.createElement('tr');
+            tr.appendChild(makeCell(subj, 'label-col'));
+            const emptyTd = makeCell('Нет созданных дат для ' + currentQuarter + ' четверти. Используйте «Генератор журнала».');
+            emptyTd.style.color = '#6b7280';
+            tr.appendChild(emptyTd);
+            tr.appendChild(makeCell(currentQuarter + ' ЧЕТВ', 'itog-col'));
+            tbl.appendChild(tr);
+            scroll.appendChild(tbl);
+            block.appendChild(scroll);
+            container.appendChild(block);
+            return;
+        }
+
+        const numericGrades = new Array();
+
+        const tr1 = document.createElement('tr');
+        tr1.appendChild(makeCell('1 урок', 'label-col'));
+        slots.forEach(s => tr1.appendChild(makeCell(s.type_1, 'bg-' + s.color_tag)));
+        tr1.appendChild(makeCell(currentQuarter + ' ЧЕТВ', 'itog-col'));
+        tbl.appendChild(tr1);
+
+        const tr2 = document.createElement('tr');
+        tr2.appendChild(makeCell('2 урок', 'label-col'));
+        slots.forEach(s => tr2.appendChild(makeCell(s.type_2, 'bg-' + s.color_tag)));
+        tr2.appendChild(makeCell('', 'label-col'));
+        tbl.appendChild(tr2);
+
+        const trDate = document.createElement('tr');
+        trDate.className = 'date-row';
+        trDate.appendChild(makeCell('ДАТА', 'label-col'));
+        slots.forEach(s => trDate.appendChild(makeCell(formatShortDate(s.lesson_date))));
+        trDate.appendChild(makeCell('ИТОГ', 'itog-col'));
+        tbl.appendChild(trDate);
+
+        const buildGradeRow = (lessonNum, isFirstRow) => {
+            const tr = document.createElement('tr');
+            if (isFirstRow) {
+                tr.appendChild(makeCell(subj, 'label-col', { rowspan: '2' }));
+            }
+
+            slots.forEach(s => {
+                const g = allGrades.find(item => item.student_id === studentId && item.slot_id === s.id && item.lesson_num === lessonNum);
+                const val = g ? g.grade_val : '';
+                const num = parseFloat(val);
+                if (!isNaN(num)) numericGrades.push(num);
+
+                const isBad = val === '2' || val === '1' || val.includes('НУ');
+                const cls = 'bg-' + s.color_tag + (isStaff() ? ' clickable-cell' : '') + (isBad ? ' grade-bad' : '');
+                const td = makeCell(val, cls);
+
+                if (g && g.reason_code) td.title = 'Причина: ' + g.reason_code;
+                if (isStaff()) td.onclick = () => openCellModal(s.id, lessonNum);
+                tr.appendChild(td);
+            });
+
+            if (isFirstRow) {
+                tr.appendChild(makeCell('—', 'itog-col', { rowspan: '2' }));
+            }
+            return tr;
+        };
+
+        const trG1 = buildGradeRow(1, true);
+        const trG2 = buildGradeRow(2, false);
+        trG1.lastChild.textContent = calcAvg(numericGrades);
+
+        tbl.appendChild(trG1);
+        tbl.appendChild(trG2);
+        scroll.appendChild(tbl);
+        block.appendChild(scroll);
+        container.appendChild(block);
+    });
 }
 
-// Добавление оценки учителем
-async function addGrade() {
-    const studentId = document.getElementById('student-select').value;
-    const subject = document.getElementById('subject').value.trim();
-    const grade = document.getElementById('grade').value.trim();
-    const lessonDate = document.getElementById('lesson-date').value;
-    const comment = document.getElementById('comment').value.trim();
+function renderSummaryTable() {
+    const studentId = getSelectedStudentId();
+    const tbl = document.getElementById('summary-table');
+    tbl.innerHTML = '';
+    if (!studentId) return;
 
-    if (!studentId) return alert('Выберите студента!');
-    if (!subject || !grade) return alert('Заполните предмет и оценку!');
+    const header = document.createElement('tr');
+    header.className = 'date-row';
+    const headers = new Array('ПРЕДМЕТ', '1 четв', '2 четв', '3 четв', '4 четв', 'ГОД');
+    headers.forEach(h => header.appendChild(makeCell(h)));
+    tbl.appendChild(header);
 
-    const { error } = await supabaseClient.from('grades').insert([{
-        student_id: studentId,
-        teacher_id: currentProfile.id,
-        subject,
-        grade,
-        lesson_date: lessonDate,
-        comment
-    }]);
+    const yearAvgs = new Array();
+    const quarters = new Array(1, 2, 3, 4);
+
+    SUBJECTS.forEach(subj => {
+        const tr = document.createElement('tr');
+        tr.appendChild(makeCell(subj, 'label-col'));
+
+        const qAvgs = quarters.map(q => {
+            const slotIds = allSlots.filter(s => s.quarter === q && s.subject === subj).map(s => s.id);
+            const nums = allGrades
+                .filter(g => g.student_id === studentId && slotIds.includes(g.slot_id))
+                .map(g => parseFloat(g.grade_val))
+                .filter(n => !isNaN(n));
+            return nums.length ? (nums.reduce((a, b) => a + b, 0) / nums.length) : null;
+        });
+
+        qAvgs.forEach(v => tr.appendChild(makeCell(v !== null ? v.toFixed(2) : '—')));
+
+        const validQs = qAvgs.filter(v => v !== null);
+        const yearAvg = validQs.length ? (validQs.reduce((a, b) => a + b, 0) / validQs.length) : null;
+        if (yearAvg !== null) yearAvgs.push(yearAvg);
+
+        tr.appendChild(makeCell(yearAvg !== null ? yearAvg.toFixed(2) : '—', 'itog-col'));
+        tbl.appendChild(tr);
+    });
+
+    const totalYear = yearAvgs.length ? (yearAvgs.reduce((a, b) => a + b, 0) / yearAvgs.length).toFixed(2) : '—';
+    const footer = document.createElement('tr');
+    footer.appendChild(makeCell('ГОД ИТОГ:', 'itog-col'));
+    const totalCell = makeCell(totalYear, '', { colspan: '5' });
+    totalCell.style.cssText = 'font-weight:700; font-size:16px;';
+    footer.appendChild(totalCell);
+    tbl.appendChild(footer);
+}
+
+function openCellModal(slotId, lessonNum) {
+    const studentId = getSelectedStudentId();
+    const slot = allSlots.find(s => s.id === slotId);
+    const existing = allGrades.find(g => g.student_id === studentId && g.slot_id === slotId && g.lesson_num === lessonNum);
+
+    modalContext = { slotId: slotId, lessonNum: lessonNum, studentId: studentId };
+    document.getElementById('modal-title').innerText = slot.subject + ' • ' + formatShortDate(slot.lesson_date) + ' (' + lessonNum + ' урок)';
+    document.getElementById('modal-grade').value = existing ? existing.grade_val : '';
+    document.getElementById('modal-type1').value = slot.type_1;
+    document.getElementById('modal-type2').value = slot.type_2;
+    document.getElementById('modal-color').value = slot.color_tag;
+
+    const reasonSelect = document.getElementById('modal-reason');
+    reasonSelect.innerHTML = '';
+    REASONS_LIST.forEach(pair => {
+        const opt = document.createElement('option');
+        opt.value = pair.at(0);
+        opt.textContent = pair.at(0) ? pair.at(0) + ' — ' + pair.at(1) : pair.at(1);
+        if (existing && existing.reason_code === pair.at(0)) opt.selected = true;
+        reasonSelect.appendChild(opt);
+    });
+
+    document.getElementById('cell-modal').classList.remove('hidden');
+}
+
+function closeModal() {
+    document.getElementById('cell-modal').classList.add('hidden');
+}
+
+async function saveCellModal() {
+    const { slotId, lessonNum, studentId } = modalContext;
+    const gradeVal = document.getElementById('modal-grade').value.trim();
+    const reasonCode = document.getElementById('modal-reason').value;
+    const type1 = document.getElementById('modal-type1').value;
+    const type2 = document.getElementById('modal-type2').value;
+    const colorTag = document.getElementById('modal-color').value;
+
+    await supabaseClient
+        .from('journal_slots')
+        .update({ type_1: type1, type_2: type2, color_tag: colorTag })
+        .eq('id', slotId);
+
+    if (!gradeVal) {
+        await supabaseClient
+            .from('grades')
+            .delete()
+            .match({ student_id: studentId, slot_id: slotId, lesson_num: lessonNum });
+    } else {
+        await supabaseClient
+            .from('grades')
+            .upsert(
+                new Array({ student_id: studentId, slot_id: slotId, lesson_num: lessonNum, grade_val: gradeVal, reason_code: reasonCode }),
+                { onConflict: 'student_id,slot_id,lesson_num' }
+            );
+    }
+
+    closeModal();
+    await refreshJournalData();
+}
+
+async function generateJournalSlots() {
+    const subject = document.getElementById('gen-subject').value;
+    const quarter = parseInt(document.getElementById('gen-quarter').value, 10);
+    const startStr = document.getElementById('gen-start').value;
+    const endStr = document.getElementById('gen-end').value;
+    const checkedDays = Array.from(document.querySelectorAll('.days-checkboxes input:checked')).map(cb => parseInt(cb.value, 10));
+
+    if (!startStr || !endStr || !checkedDays.length) {
+        return alert('Укажите даты и выберите хотя бы один день недели!');
+    }
+
+    let cur = new Date(startStr + 'T00:00:00');
+    const end = new Date(endStr + 'T00:00:00');
+    const newSlots = new Array();
+
+    while (cur <= end) {
+        const dayOfWeek = cur.getDay();
+        const isoDate = cur.toISOString().split('T').at(0);
+        const isHoliday = allHolidays.some(h => isoDate >= h.start_date && isoDate <= h.end_date);
+
+        if (checkedDays.includes(dayOfWeek) && !isHoliday) {
+            newSlots.push({ quarter: quarter, subject: subject, lesson_date: isoDate, type_1: 'Р/У', type_2: 'Р/У', color_tag: 'none' });
+        }
+        cur.setDate(cur.getDate() + 1);
+    }
+
+    if (!newSlots.length) {
+        return alert('Нет подходящих учебных дней (возможно, всё попало на каникулы).');
+    }
+
+    const { error } = await supabaseClient
+        .from('journal_slots')
+        .upsert(newSlots, { onConflict: 'quarter,subject,lesson_date', ignoreDuplicates: true });
 
     if (error) return alert('Ошибка: ' + error.message);
 
-    document.getElementById('subject').value = '';
-    document.getElementById('grade').value = '';
-    document.getElementById('comment').value = '';
-    loadGrades();
+    alert('Успешно создано уроков: ' + newSlots.length + '!');
+    await refreshJournalData();
 }
 
-// Удаление оценки учителем
-async function deleteGrade(id) {
-    const { error } = await supabaseClient.from('grades').delete().eq('id', id);
-    if (error) return alert('Ошибка удаления: ' + error.message);
-    loadGrades();
+function renderHolidays() {
+    const container = document.getElementById('holidays-list');
+    container.innerHTML = '';
+    allHolidays.forEach(h => {
+        const div = document.createElement('div');
+        div.style.cssText = 'display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid #eee;';
+        div.textContent = h.title + ': ' + h.start_date + ' — ' + h.end_date;
+
+        const btn = document.createElement('button');
+        btn.textContent = 'Удалить';
+        btn.style.cssText = 'background:#ef4444; padding:3px 8px; font-size:12px;';
+        btn.onclick = () => deleteHoliday(h.id);
+
+        div.appendChild(btn);
+        container.appendChild(div);
+    });
 }
 
-// Загрузка оценок
-async function loadGrades() {
-    const { data, error } = await supabaseClient
-        .from('grades')
-        .select(`
-            *,
-            student:profiles!grades_student_id_fkey(full_name),
-            teacher:profiles!grades_teacher_id_fkey(full_name)
-        `)
-        .order('lesson_date', { ascending: false })
-        .order('created_at', { ascending: false });
+async function addHoliday() {
+    const title = document.getElementById('hol-title').value.trim();
+    const start_date = document.getElementById('hol-start').value;
+    const end_date = document.getElementById('hol-end').value;
+    if (!title || !start_date || !end_date) return alert('Заполните все поля каникул!');
 
-    const list = document.getElementById('entries-list');
-    if (error) {
-        list.innerHTML = 'Ошибка загрузки: ' + error.message;
-        return;
-    }
+    await supabaseClient.from('holidays').insert(new Array({ title: title, start_date: start_date, end_date: end_date }));
+    document.getElementById('hol-title').value = '';
+    await refreshJournalData();
+}
 
-    // Расчет среднего балла для студента
-    if (currentProfile.role === 'student') {
-        const numericGrades = data.map(g => parseFloat(g.grade)).filter(n => !isNaN(n));
-        const avg = numericGrades.length
-            ? (numericGrades.reduce((a, b) => a + b, 0) / numericGrades.length).toFixed(2)
-            : '—';
-        document.getElementById('avg-grade').innerText = avg;
-    }
+async function deleteHoliday(id) {
+    await supabaseClient.from('holidays').delete().eq('id', id);
+    await refreshJournalData();
+}
 
-    if (!data.length) {
-        list.innerHTML = 'Оценок пока нет.';
-        return;
-    }
+function fillCodesReference() {
+    const container = document.getElementById('codes-container');
+    container.innerHTML = '';
 
-    const isTeacher = currentProfile.role === 'teacher';
+    const buildRefTable = (titleText, headers, rows) => {
+        const wrap = document.createElement('div');
+        const h4 = document.createElement('h4');
+        h4.textContent = titleText;
+        h4.style.marginBottom = '8px';
+        wrap.appendChild(h4);
 
-    list.innerHTML = data.map(item => {
-        const isBad = item.grade === '2' || item.grade === '1' || item.grade.toLowerCase() === 'незачет';
-        const personInfo = isTeacher
-            ? `Студент: <strong>${item.student?.full_name || 'Неизвестно'}</strong>`
-            : `Преподаватель: ${item.teacher?.full_name || 'Учитель'}`;
+        const tbl = document.createElement('table');
+        tbl.className = 'excel-table';
+        tbl.style.minWidth = '100%';
 
-        return `
-            <div class="entry">
-                <div>
-                    <strong>${item.subject}</strong> <span class="entry-meta">• ${item.lesson_date}</span>
-                    <div class="entry-meta">${personInfo}</div>
-                    ${item.comment ? `<div class="entry-meta">💬 ${item.comment}</div>` : ''}
-                </div>
-                <div style="display: flex; align-items: center;">
-                    <span class="grade-pill ${isBad ? 'bad' : ''}">${item.grade}</span>
-                    ${isTeacher ? `<button class="btn-delete" onclick="deleteGrade(${item.id})" title="Удалить">✕</button>` : ''}
-                </div>
-            </div>
-        `;
-    }).join('');
+        const hRow = document.createElement('tr');
+        hRow.className = 'date-row';
+        headers.forEach(h => hRow.appendChild(makeCell(h)));
+        tbl.appendChild(hRow);
+
+        rows.forEach(pair => {
+            const tr = document.createElement('tr');
+            const c1 = makeCell(pair.at(0));
+            c1.style.fontWeight = '700';
+            const c2 = makeCell(pair.at(1));
+            c2.style.textAlign = 'left';
+            tr.appendChild(c1);
+            tr.appendChild(c2);
+            tbl.appendChild(tr);
+        });
+
+        wrap.appendChild(tbl);
+        return wrap;
+    };
+
+    container.appendChild(buildRefTable('Виды работ и отметки', new Array('Код', 'Расшифровка'), WORK_TYPES_REF));
+    container.appendChild(buildRefTable('Коды причин (из классификатора)', new Array('Номер', 'Причина'), REASONS_LIST.slice(1)));
 }
