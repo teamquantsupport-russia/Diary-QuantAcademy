@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Расписание занятий — QuantAcademy</title>
+    <link rel="stylesheet" href="style.css?v=12">
+</head>
+<body>
+
+    <div id="loading-box" class="auth-card" style="text-align:center;">
+        <h3>Проверка авторизации...</h3>
+    </div>
+
+    <div id="sch-app" class="hidden" style="max-width: 1000px; margin: 0 auto;">
+        <div class="top-bar">
+            <div>
+                <h2 id="sch-user-title">Загрузка...</h2>
+                <span id="sch-role-badge" class="badge"></span>
+                <span id="sch-class-badge" class="badge" style="background:#e0e7ff; color:#3730a3; margin-left:6px;"></span>
+            </div>
+            <div class="nav-tabs">
+                <a href="index.html" style="text-decoration:none;"><button class="tab-btn">Журнал</button></a>
+                <a href="homework.html" style="text-decoration:none;"><button class="tab-btn">ДЗ</button></a>
+                <button class="tab-btn active">Расписание</button>
+                <a href="news.html" style="text-decoration:none;"><button class="tab-btn">Новости</button></a>
+                <div class="notif-wrapper">
+                    <button class="tab-btn" onclick="toggleNotifDropdown()" title="Уведомления">🔔<span id="notif-count" class="notif-badge hidden">0</span></button>
+                    <div id="notif-dropdown" class="notif-dropdown hidden">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; padding-bottom:6px; border-bottom:1px solid #e5e7eb;">
+                            <strong>Уведомления</strong>
+                            <button onclick="markAllNotifsRead()" style="padding:3px 8px; font-size:11px; background:#64748b;">Прочитать все</button>
+                        </div>
+                        <button id="btn-push-perm" onclick="requestBrowserPushPermission()" style="width:100%; margin-bottom:8px; padding:6px; font-size:12px; background:#059669;">Включить пуш-уведомления в браузере</button>
+                        <div id="notif-list">Нет уведомлений</div>
+                    </div>
+                </div>
+                <button class="tab-btn" onclick="toggleTheme()" id="theme-toggle-btn" title="Сменить тему">🌙</button>
+                <button class="btn-logout" onclick="signOutSch()">Выйти</button>
+            </div>
+        </div>
+
+        <!-- Выбор группы для персонала -->
+        <div id="sch-staff-bar" class="card bar-inline hidden">
+            <label><strong>Класс / Группа:</strong></label>
+            <select id="sch-class-select" onchange="onSchClassChange()" style="max-width: 300px; margin:0;"></select>
+        </div>
+
+        <!-- Форма добавления / изменения урока (Учитель / Директор) -->
+        <div id="sch-add-card" class="card hidden">
+            <h3>Добавить урок в расписание (с уведомлением группы)</h3>
+            <div class="form-grid">
+                <div>
+                    <label>День недели:</label>
+                    <select id="sch-day">
+                        <option value="1">Понедельник</option>
+                        <option value="2">Вторник</option>
+                        <option value="3">Среда</option>
+                        <option value="4">Четверг</option>
+                        <option value="5">Пятница</option>
+                        <option value="6">Суббота</option>
+                        <option value="7">Воскресенье</option>
+                    </select>
+                </div>
+                <div>
+                    <label>Номер урока:</label>
+                    <input type="number" id="sch-num" value="1" min="1" max="12">
+                </div>
+                <div>
+                    <label>Время звонков:</label>
+                    <input type="text" id="sch-time" placeholder="Например: 15:00 - 16:30">
+                </div>
+                <div>
+                    <label>Предмет группы:</label>
+                    <select id="sch-subject"></select>
+                </div>
+            </div>
+            <div class="form-grid">
+                <div>
+                    <label>Кабинет или ссылка на онлайн-урок:</label>
+                    <input type="text" id="sch-room" placeholder="Например: Каб. 204 или https://google.com...">
+                </div>
+                <div>
+                    <label>Преподаватель:</label>
+                    <input type="text" id="sch-teacher" placeholder="ФИО преподавателя">
+                </div>
+            </div>
+            <button id="btn-add-sch" onclick="addScheduleItem()" style="margin-top: 8px;">Сохранить в расписание и уведомить группу</button>
+        </div>
+
+        <!-- Сетка расписания по дням недели -->
+        <div id="sch-grid-container" class="form-grid" style="grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));">
+            Загрузка расписания...
+        </div>
+    </div>
+
+    <script src="schedule.js?v=1"></script>
+</body>
+</html>
