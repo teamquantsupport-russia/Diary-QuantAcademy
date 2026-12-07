@@ -37,7 +37,7 @@ function initApp() {
 // Регистрация с созданием профиля
 async function signUp() {
     const fullName = document.getElementById('full-name').value.trim();
-    const role = document.getElementById('role-select').value;
+    const role = 'student';
     const email = document.getElementById('email').value.trim();
     const password = document.getElementById('password').value;
     const msg = document.getElementById('auth-msg');
