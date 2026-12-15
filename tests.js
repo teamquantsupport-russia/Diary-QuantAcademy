@@ -140,9 +140,45 @@ function updateBuilderSubjectsList() {
     });
 }
 
+async function promptAddExamSection() {
+    const classId = getActiveClassId();
+    if (!classId) return alert('Сначала выберите группу!');
+
+    const name = prompt('Введите официальное название нового раздела / предмета:');
+    if (!name || !name.trim()) return;
+
+    const cleanName = name.trim();
+    const { error } = await supabaseClient.from('exam_sections').insert(new Array({
+        class_id: classId,
+        name: cleanName
+    }));
+
+    if (error) return alert('Ошибка добавления раздела: ' + error.message);
+
+    await refreshExamsData();
+    const sel = document.getElementById('bld-subject');
+    if (sel) sel.value = cleanName;
+}
+
+async function deleteSelectedExamSection() {
+    const classId = getActiveClassId();
+    const sel = document.getElementById('bld-subject');
+    const val = sel ? sel.value : '';
+    if (!val) return;
+
+    if (!confirm('Удалить раздел «' + val + '» из списка этой группы?')) return;
+
+    await supabaseClient.from('exam_sections').delete().match({
+        class_id: classId,
+        name: val
+    });
+
+    await refreshExamsData();
+}
 
 function onTestsClassChange() {
     selectedSubjectTab = 'ALL';
+    updateBuilderSubjectsList();
     closeExamViewer();
     renderSubjectSections();
     renderPapersList();
