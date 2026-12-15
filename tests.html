@@ -47,15 +47,12 @@
             <div class="form-grid">
                 <div>
                     <label>Раздел (официальный предмет):</label>
-                    <input type="text" id="bld-subject" list="official-subjects-list" placeholder="Например: Математика">
-                    <datalist id="official-subjects-list">
-                        <option value="Математика">
-                        <option value="Программирование на Python">
-                        <option value="Английский язык">
-                        <option value="Информатика и ИКТ">
-                        <option value="Алгоритмы и структуры данных">
-                        <option value="Веб-разработка">
-                    </datalist>
+                    <div style="display:flex; gap:6px; align-items:center;">
+                        <select id="bld-subject" style="margin:6px 0 10px;"></select>
+                        <button type="button" onclick="promptAddExamSection()" title="Добавить новый раздел" style="background:#059669; padding:9px 12px; margin:6px 0 10px;">+</button>
+                        <button type="button" onclick="deleteSelectedExamSection()" title="Удалить выбранный раздел" style="background:#ef4444; padding:9px 12px; margin:6px 0 10px;">×</button>
+                    </div>
+                </div>
                 </div>
                 <div>
                     <label>Название работы (в шапке бланка):</label>
