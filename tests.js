@@ -9,6 +9,7 @@ let allPapers = new Array();
 let allAttempts = new Array();
 let selectedSubjectTab = 'ALL';
 let activePaperId = null;
+let allExamSections = new Array();
 
 const sdkScript = document.createElement('script');
 sdkScript.src = 'https://' + 'cdn.jsdelivr.net' + '/npm/' + '@supabase/supabase-js@2';
@@ -107,6 +108,39 @@ async function loadTestsContext(user) {
     await refreshExamsData();
 }
 
+function updateBuilderSubjectsList() {
+    const classId = getActiveClassId();
+    const sel = document.getElementById('bld-subject');
+    if (!sel) return;
+
+    const customSecs = allExamSections
+        .filter(s => s.class_id === classId)
+        .map(s => s.name);
+
+    const paperSecs = allPapers
+        .filter(p => p.class_id === classId)
+        .map(p => p.subject_title);
+
+    const merged = Array.from(new Set(customSecs.concat(paperSecs)));
+
+    sel.innerHTML = '';
+    if (!merged.length) {
+        const opt = document.createElement('option');
+        opt.value = '';
+        opt.textContent = 'Нажмите «+», чтобы создать предмет';
+        sel.appendChild(opt);
+        return;
+    }
+
+    merged.forEach(subj => {
+        const opt = document.createElement('option');
+        opt.value = subj;
+        opt.textContent = subj;
+        sel.appendChild(opt);
+    });
+}
+
+
 function onTestsClassChange() {
     selectedSubjectTab = 'ALL';
     closeExamViewer();
@@ -117,10 +151,13 @@ function onTestsClassChange() {
 async function refreshExamsData() {
     const { data: papers } = await supabaseClient.from('exam_papers').select('*').order('created_at', { ascending: false });
     const { data: attempts } = await supabaseClient.from('exam_attempts').select('*');
+    const { data: sections } = await supabaseClient.from('exam_sections').select('*').order('id');
 
     allPapers = papers || new Array();
     allAttempts = attempts || new Array();
+    allExamSections = sections || new Array();
 
+    updateBuilderSubjectsList();
     renderSubjectSections();
     renderPapersList();
 }
@@ -406,7 +443,7 @@ function renderA4Sheets() {
 
     sheet1.innerHTML =
         '<div class="a4-header">' +
-            '<div><strong>' + paper.exam_title + '. ' + paper.subject_title + '.</strong><br><span style="font-size:11px;">Компьютерная академия УрФУ</span></div>' +
+            '<div><strong>' + paper.exam_title + '. ' + paper.subject_title + '.</strong><br><span style="font-size:11px;">QuantAcademy</span></div>' +
             '<div style="display:flex; gap:8px;">' +
                 '<div class="a4-header-box">Код участника<br><strong>' + participantCode + '</strong></div>' +
                 '<div class="a4-header-box">Группа<br><strong>' + groupName + '</strong></div>' +
