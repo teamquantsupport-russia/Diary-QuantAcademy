@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Контрольные работы — Компьютерная академия УрФУ</title>
+    <link rel="stylesheet" href="style.css?v=16">
+</head>
+<body>
+
+    <div id="loading-box" class="auth-card no-print" style="text-align:center;">
+        <h3>Проверка авторизации...</h3>
+    </div>
+
+    <div id="tests-app" class="hidden" style="max-width: 1020px; margin: 0 auto;">
+        <!-- Единая шапка портала -->
+        <div class="top-bar no-print">
+            <div>
+                <h2 id="tests-user-title">Загрузка...</h2>
+                <span id="tests-role-badge" class="badge"></span>
+                <span id="tests-class-badge" class="badge" style="background:#e0e7ff; color:#3730a3; margin-left:6px;"></span>
+            </div>
+            <div class="nav-tabs">
+                <a href="index.html" style="text-decoration:none;"><button class="tab-btn">Журнал</button></a>
+                <a href="homework.html" style="text-decoration:none;"><button class="tab-btn">ДЗ</button></a>
+                <a href="schedule.html" style="text-decoration:none;"><button class="tab-btn">Расписание</button></a>
+                <a href="news.html" style="text-decoration:none;"><button class="tab-btn">Новости</button></a>
+                <a href="chat.html" style="text-decoration:none;"><button class="tab-btn">Чат</button></a>
+                <button class="tab-btn active">Контрольные</button>
+                <button class="tab-btn" onclick="toggleTheme()" id="theme-toggle-btn" title="Сменить тему">🌙</button>
+                <button class="btn-logout" onclick="signOutTests()">Выйти</button>
+            </div>
+        </div>
+
+        <!-- Выбор группы и кнопка создания для Учителя / Директора -->
+        <div id="tests-staff-bar" class="card bar-inline no-print hidden" style="justify-content:space-between; flex-wrap:wrap;">
+            <div style="display:flex; align-items:center; gap:10px;">
+                <label><strong>Группа:</strong></label>
+                <select id="tests-class-select" onchange="onTestsClassChange()" style="max-width: 280px; margin:0;"></select>
+            </div>
+            <button onclick="toggleBuilderCard()" style="background:#059669;">+ Создать вариант работы</button>
+        </div>
+
+        <!-- ЛЕГКИЙ КОНСТРУКТОР ВАРИАНТА (только Учитель / Директор) -->
+        <div id="tests-builder-card" class="card no-print hidden">
+            <h3>Конструктор бланка контрольной работы</h3>
+            <div class="form-grid">
+                <div>
+                    <label>Раздел (официальный предмет):</label>
+                    <input type="text" id="bld-subject" list="official-subjects-list" placeholder="Например: Математика">
+                    <datalist id="official-subjects-list">
+                        <option value="Математика">
+                        <option value="Программирование на Python">
+                        <option value="Английский язык">
+                        <option value="Информатика и ИКТ">
+                        <option value="Алгоритмы и структуры данных">
+                        <option value="Веб-разработка">
+                    </datalist>
+                </div>
+                <div>
+                    <label>Название работы (в шапке бланка):</label>
+                    <input type="text" id="bld-title" placeholder="Например: Тестовая работа за 1 полугодие">
+                </div>
+                <div>
+                    <label>Вариант / Образец:</label>
+                    <input type="text" id="bld-variant" value="Вариант 1">
+                </div>
+                <div>
+                    <label>Время на выполнение (минут):</label>
+                    <input type="number" id="bld-duration" value="45" min="5" max="240">
+                </div>
+            </div>
+
+            <label>Инструкция для участника (можно оставить стандартную):</label>
+            <textarea id="bld-instruction" rows="3" style="width:100%; padding:8px; border:1px solid #d1d5db; border-radius:6px; margin:6px 0 12px;">На выполнение заданий тестовой работы отводится 45 минут. В каждом задании запишите решение в клетчатом поле и впишите краткий ответ в рамку «Ответ:». При необходимости можно пользоваться черновиком.</textarea>
+
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                <h4>Задания варианта:</h4>
+                <button type="button" onclick="addBuilderTaskRow()" style="background:#2563eb; padding:6px 12px; font-size:13px;">+ Добавить задание</button>
+            </div>
+            <div id="bld-tasks-container"></div>
+
+            <div class="row-2" style="margin-top:14px;">
+                <button id="btn-save-paper" onclick="saveExamPaper()">Опубликовать вариант работы</button>
+                <button class="btn-secondary" onclick="toggleBuilderCard()">Свернуть конструктор</button>
+            </div>
+        </div>
+
+        <!-- Вкладки разделов по официальным предметам -->
+        <div id="tests-sections-bar" class="subject-pills no-print"></div>
+
+        <!-- Список вариантов в выбранном разделе -->
+        <div id="tests-papers-list" class="no-print"></div>
+
+        <!-- ИНТЕРАКТИВНЫЙ БЛАНК А4 (ОТКРЫТАЯ РАБОТА) -->
+        <div id="exam-viewer-wrap" class="hidden">
+            <div class="card bar-inline no-print" style="justify-content:space-between; flex-wrap:wrap;">
+                <button onclick="closeExamViewer()" class="btn-secondary" style="width:auto; margin:0;">← Назад к списку работ</button>
+                <div id="viewer-staff-student-wrap" class="hidden" style="display:flex; align-items:center; gap:8px;">
+                    <label><strong>Просмотр работы ученика:</strong></label>
+                    <select id="viewer-student-select" onchange="onViewerStudentChange()" style="max-width:260px; margin:0;"></select>
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <button onclick="window.print()" style="background:#475569;">🖨️ Печать / PDF</button>
+                    <button id="btn-submit-exam" onclick="submitStudentExam()" style="background:#059669;">Сдать работу на проверку</button>
+                </div>
+            </div>
+
+            <!-- Сюда рендерятся листы формата А4 -->
+            <div id="a4-sheets-container"></div>
+        </div>
+    </div>
+
+    <script src="tests.js?v=1"></script>
+</body>
+</html>
